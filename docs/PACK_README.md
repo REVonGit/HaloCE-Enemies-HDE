@@ -1473,7 +1473,7 @@ The models, textures and animations are extracted from Halo CE (and Halo 2 / SPV
 * **Drone ranks:** Ruby of Blue's H2 Drone Rank Tags (the plate change-colour map, the rank colours, health and shields).
 * **Halo 2 Jackal armour and helmets:** IanLacksMods' Halo 2 Characters+ Tag Pack (the Jackal's arm armour and quills, Halo CE's helmet on it, Halo 3's sniper helmet with its glowing lenses).
 * **Flood:** the Flood Grunt's model, skins and animations, and the armed Flood Grunts, are from Sabopool's Halo CE Overhaul 2.0 (MCC Steam Workshop 3735328357, its c40 map); the bursting Flood Grunt's AI and sounds are Tropical Thunder 98's, from the XAM Campaign Overhaul (SPV3's c40 map).
-* **Marine riflemen, the MA37 and the Commando:** Shigure.
+* **Marine riflemen, the MA37, the Commando, and the Halo CE-styled Hydra and Pulse Carbine:** Shigure.
 * **The DMR:** the "Halo pre-Xbox assault rifle re-model" (supplied as an OBJ), textured with Halo CE's assault rifle texture.
 * **Needle rifle** (the Needle Javelin the Elites and Halo 2 Jackals carry): needle rifle model supplied by the pack's author (REVonGit).
 * **Engineer:** from Halo CE Ruby's Rebalance.

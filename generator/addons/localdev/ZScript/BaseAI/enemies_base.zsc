@@ -4744,7 +4744,7 @@ class HaloDoom_EnemyBase : Actor abstract
 		{
 			let shot = HCE_FireMuzzle(pc,
 				DeltaAngle(angle, aAng) + frandom(-1.5, 1.5), DeltaAngle(pitch, aPit) + frandom(-1.5, 1.5));
-			HCE_ScaleShot(shot);
+			shot = HCE_ScaleShot(shot);
 		}
 		HCE_PlayFireSound(false);
 		if(HCE_HasAnim(HCE_A_FIRE)) HCE_Play(HCE_A_FIRE, false, true, 2);
@@ -4802,7 +4802,7 @@ class HaloDoom_EnemyBase : Actor abstract
 			{
 				let shot = HCE_FireMuzzle(pc,
 					DeltaAngle(angle, aAng) + frandom(-err, err), DeltaAngle(pitch, aPit) + frandom(-err, err));
-				HCE_ScaleShot(shot);
+				shot = HCE_ScaleShot(shot);
 				// a round that drops: aimed up into an arc (not HDE's flames: they fly straight on their own heading, and
 				// lifted into an arc they went up at 45 degrees, over the target's head)
 				if(shot && !shot.bNOGRAVITY && !(shot is 'HaloFlames')) HCE_BallisticAim(shot, err);
@@ -5191,10 +5191,36 @@ class HaloDoom_EnemyBase : Actor abstract
 
 	// actv.ranged_combat.weapon_damage_modifier, hce_enemydamage and the hce_nerf_projectiles nerf. Only what an enemy fires or
 	// throws is scaled (bullets, plasma, needles, rockets, grenades and their blasts); melee is untouched.
-	void HCE_ScaleShot(Actor shot, bool thrown = false)
+	Actor HCE_ScaleShot(Actor shot, bool thrown = false)
 	{
 		double m = (thrown || hce_damageMod <= 0 ? 1.0 : hce_damageMod) * (bFRIENDLY ? 1.0 : HCE_DamageScale());   // allies keep full damage
 		HCE_ScaleProjectile(shot, m);
+		return HCE_MPShot(shot);
+	}
+	// The multiplayer's own plasma (HDE Maps, "Halo Doom Multiplayer": the user's "the halo npcs should use the same
+	// projectiles as the multiplayer"). Its plasma rifle, plasma pistol, Pulse Carbine and charged bolts are its own
+	// (HDEMP_RifleBolt and the rest, in place of HDE's); an enemy's bolt, a subclass of HDE's, is swapped for the one
+	// a Spartan's gun fires there, with the enemy's own damage (scaled already), speed, shooter and homing target.
+	// Found by name: without that pack the bolt is as it was
+	static Actor HCE_MPShot(Actor shot)
+	{
+		let hp = HaloProjectile(shot); if(!hp) return shot;
+		static const Name HDE[] = { 'HaloPulseCarbine_Proj', 'HaloChargedPlasma_Proj', 'HaloPlasmaRifle_Proj', 'HaloPlasma_Proj' };
+		static const Name MP[] = { 'HDEMP_CarbineBolt', 'HDEMP_ChargedBolt', 'HDEMP_RifleBolt', 'HDEMP_PistolBolt' };
+		for(int k = 0; k < HDE.Size(); k++)
+		{
+			class<Actor> base = (class<Actor>)(HDE[k]);
+			if(!base || !(shot is base)) continue;
+			class<Actor> mp = (class<Actor>)(MP[k]);
+			if(!mp || shot is mp) return shot;
+			let b = HaloProjectile(Actor.Spawn(mp, shot.pos, NO_REPLACE));
+			if(!b) return shot;
+			b.target = shot.target; b.tracer = shot.tracer; b.angle = shot.angle; b.pitch = shot.pitch; b.vel = shot.vel;
+			b.truedamage = hp.truedamage; b.explode_dmg = hp.explode_dmg; b.DamageMultiply = shot.DamageMultiply;
+			shot.Destroy();
+			return b;
+		}
+		return shot;
 	}
 
 	// Multiplies a projectile's damage by m: DamageMultiply for the pack's subclasses, truedamage / explode_dmg on Halo

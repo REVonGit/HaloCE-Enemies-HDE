@@ -1,8 +1,8 @@
-"""The user's own Halo CE-styled Hydra and Pulse Carbine (Raw Assets/hydra.zip, pulse_carbine.zip: a .blend each with its
+"""Shigure's Halo CE-styled Hydra and Pulse Carbine (Raw Assets/hydra.zip, pulse_carbine.zip: a .blend each with its
 PBR textures), in place of the guns the packs' overlays carried before (HDE's own Hydra reinterpreted, hydra_ce.py; the
 Covenant carbine in the Digsite add-on's blue, marine_arsenal.build_cov_extras).
 
-    python3 rev_guns.py [hydra|pulse_carbine ...]      # writes the weapon pkls and refits every pack overlay of them
+    python3 shigure_guns.py [hydra|pulse_carbine ...]      # writes the weapon pkls and refits every pack overlay of them
 
 Each blend is a Halo weapon already (Halo's weapon space: the muzzle along +x, up +z, the origin on the pistol grip, at
 the JMS scale, 100 to a world unit), its model the objects its view layer shows (the collections not excluded):
@@ -42,7 +42,7 @@ GUNS = {
                           maps={'dull': 'dull', 'shell': 'shell'}, base={'shell': 'shell_BaseColor_purple'},
                           flat={'amber': (230, 150, 40)}),
 }
-CREDIT = 'the user'
+CREDIT = 'Shigure'
 
 
 def unpack(src):

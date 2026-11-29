@@ -206,9 +206,9 @@ class HCE_GripTable_Marines : HCE_GripReach
 			if(gun == 'carbine') { gripMove = (-0.0339, 0.0013, -0.0029); return true; }
 			if(gun == 'commando') { gripMove = (0.0103, -0.0235, 0.0064); return true; }
 			if(gun == 'double_barrel') { gripMove = (0.0112, -0.0006, 0.0004); return true; }
-			if(gun == 'hydra') { gripMove = (0.0198, -0.0010, 0.0005); return true; }
-			if(gun == 'needle_ballista') { gripMove = (-0.0416, 0.0016, -0.0037); return true; }
-			if(gun == 'pulse_carbine') { gripMove = (-0.0339, 0.0013, -0.0029); return true; }
+			if(gun == 'hydra') { gripMove = (-0.0148, 0.0006, -0.0012); return true; }
+			if(gun == 'needle_ballista') { gripMove = (-0.0356, 0.0014, -0.0028); return true; }
+			if(gun == 'pulse_carbine') { gripMove = (-0.0589, 0.0023, -0.0050); return true; }
 			if(gun == 'pump_shotgun') { gripMove = (0.0015, -0.0455, 0.0111); return true; }
 			if(gun == 'sniper') { gripMove = (-0.0014, -0.0392, 0.0099); return true; }
 			return false;
@@ -232,9 +232,9 @@ class HCE_GripTable_Marines : HCE_GripReach
 			if(gun == 'carbine') { gripMove = (-0.0338, 0.0013, -0.0029); return true; }
 			if(gun == 'commando') { gripMove = (0.0104, -0.0231, 0.0062); return true; }
 			if(gun == 'double_barrel') { gripMove = (0.0112, -0.0006, 0.0004); return true; }
-			if(gun == 'hydra') { gripMove = (0.0198, -0.0010, 0.0006); return true; }
-			if(gun == 'needle_ballista') { gripMove = (-0.0415, 0.0016, -0.0036); return true; }
-			if(gun == 'pulse_carbine') { gripMove = (-0.0338, 0.0013, -0.0029); return true; }
+			if(gun == 'hydra') { gripMove = (-0.0148, 0.0006, -0.0012); return true; }
+			if(gun == 'needle_ballista') { gripMove = (-0.0355, 0.0014, -0.0028); return true; }
+			if(gun == 'pulse_carbine') { gripMove = (-0.0588, 0.0023, -0.0050); return true; }
 			if(gun == 'pump_shotgun') { gripMove = (0.0015, -0.0450, 0.0109); return true; }
 			if(gun == 'sniper') { gripMove = (-0.0014, -0.0387, 0.0098); return true; }
 			return false;

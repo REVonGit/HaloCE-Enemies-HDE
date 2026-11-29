@@ -235,7 +235,9 @@ DoomEdNums 30284–30316 (alphabetical: `HCE_MarineArmoredBattleRifle` … `HCE_
   * its squad leader raising the alarm;
   * taking damage, or a plasma grenade stuck to it.
 * **Combat:** pattern burst fire (see Fire patterns), with first-burst delay and projectile error taken from each variant. Units strafe and reposition inside the variant's firing-range band.
-* **Aim (accuracy nerf):** enemies don't aim at you; they aim at a point that chases you at a limited speed (`hce_enemytracking`), so strafing drags their fire behind you, and a fresh burst opens off the mark.
+* **Aim (accuracy nerf):** enemies don't aim at you; they aim at a point that chases you at a limited speed (`hce_enemytracking`), so strafing drags their fire behind you, and a fresh burst opens off the mark. The nerf is for fighting players only: against the Marines (or anything else that isn't a player) an enemy aims with its tags' own lead and accuracy, so firefights between the AI sides end instead of trading misses.
+* **Out of sight but close (after KAI's corner checks):** one held back from chasing, with its enemy within about 1,200 units but out of view, looks every couple of seconds for a step to one side that gives it a line of sight and walks there, weapon up, instead of standing at the wall.
+* **Sidestepping under fire (after Smart Marines' dodging):** hit while standing in the open with its enemy in view, a unit steps aside and keeps moving while the hits keep coming.
   * **Leading:** they lead targets half as much as Halo's tags say.
   * **Spread:** the error cone is widened 1.75× (`hce_enemyspread`). Automatic weapons (plasma rifle, assault rifle, needler, Spiker, carbines) get at least 2.5° and bloom by 12% a round up to double over a burst.
   * **Measured:** against a standing target at about 500 units, hit rates fell from 72% to about 20–40% for a plasma-rifle Elite and from 61% to about 35–45% for a plasma-rifle Jackal. Needles still home, so the needler suffers least.
@@ -1474,6 +1476,7 @@ The models, textures and animations are extracted from Halo CE (and Halo 2 / SPV
 * **Halo 2 Jackal armour and helmets:** IanLacksMods' Halo 2 Characters+ Tag Pack (the Jackal's arm armour and quills, Halo CE's helmet on it, Halo 3's sniper helmet with its glowing lenses).
 * **Flood:** the Flood Grunt's model, skins and animations, and the armed Flood Grunts, are from Sabopool's Halo CE Overhaul 2.0 (MCC Steam Workshop 3735328357, its c40 map); the bursting Flood Grunt's AI and sounds are Tropical Thunder 98's, from the XAM Campaign Overhaul (SPV3's c40 map).
 * **Marine riflemen, the MA37, the Commando, and the Halo CE-styled Hydra and Pulse Carbine:** Shigure.
+* **AI ideas (the corner checks for a line of sight, sidestepping under fire):** after inkoalawetrust's KAI and Smart-Marines (no code taken).
 * **The DMR:** the "Halo pre-Xbox assault rifle re-model" (supplied as an OBJ), textured with Halo CE's assault rifle texture.
 * **Needle rifle** (the Needle Javelin the Elites and Halo 2 Jackals carry): needle rifle model supplied by the pack's author (REVonGit).
 * **Engineer:** from Halo CE Ruby's Rebalance.

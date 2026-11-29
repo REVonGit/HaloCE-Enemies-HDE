@@ -1860,6 +1860,14 @@ class HaloDoom_EnemyBase : Actor abstract
 				spd = hce_walkSpeed * 0.8;
 			}
 		}
+		// (Smart Marines' dodge) hit while it stands in the open with its enemy in view, it doesn't stand there: it steps
+		// aside, and keeps stepping while the hits keep coming
+		if(spd <= 0 && hce_canSee && hce_recentDamageTics > 0)
+		{
+			if(hce_strafeDir == 0) hce_strafeDir = random(0, 1) ? 1 : -1;
+			hce_strafeTics = max(hce_strafeTics, 20);
+			moveA = toT + 90 * hce_strafeDir; spd = hce_walkSpeed;
+		}
 		// squad: Grunts and Jackals keep within reach of their Elite / Brute leader
 		let L = HCE_SquadLeader();
 		if(L && L.health > 0 && !hce_berserk)
@@ -2055,8 +2063,46 @@ class HaloDoom_EnemyBase : Actor abstract
 
 	// Stands in place turning toward the last known position (a unit over the pursuit cap). Forgets the target after
 	// 25 s without a sighting. To change that, edit the 35 * 25.
+	// (inspired by KAI's corner checks, KAI_CheckCorners): one held back with its enemy close but out of sight doesn't
+	// stand at the wall in the way: every couple of seconds it looks for a step that gives it a view of where the enemy
+	// was (a ring round it, the nearest first) and walks there, weapon up
+	vector3 hce_viewGoal; int hce_viewUntil, hce_viewLook;
+	bool HCE_FindView()
+	{
+		vector3 seen = hce_lastKnown + (0, 0, target ? target.height * 0.6 : 32);
+		static const double rads[] = { 96, 176, 272 };
+		for(int r = 0; r < 3; r++)
+			for(int i = 0; i < 12; i++)
+			{
+				vector2 sp = pos.xy + AngleToVector(angle + (i & 1 ? 1 : -1) * ((i + 1) / 2) * 30, rads[r]);
+				double fz = HCE_FloorAt(sp.x, sp.y, pos.z + 64);
+				if(abs(fz - pos.z) > 48 || !level.IsPointInLevel((sp, fz + 1))) continue;
+				if(!HCE_Walkable((sp, fz)) || !CheckPosition(sp)) continue;
+				if(HCE_SightBlocked(pos + (0, 0, height * 0.5), (sp, fz + height * 0.5))) continue;      // (a straight walk there)
+				if(HCE_SightBlocked((sp, fz + height * 0.85), seen)) continue;
+				hce_viewGoal = (sp, fz); return true;
+			}
+		return false;
+	}
 	void HCE_Hold()
 	{
+		if(target && hce_projectile != 'None' && level.maptime - hce_lastSeen > 50 && (hce_lastKnown.xy - pos.xy).Length() < 1200)
+		{
+			if(level.maptime >= hce_viewLook)
+			{
+				hce_viewLook = level.maptime + 35 * 2 + random(0, 20);
+				if(level.maptime >= hce_viewUntil && HCE_FindView()) hce_viewUntil = level.maptime + 35 * 3;
+			}
+			vector2 dv = hce_viewGoal.xy - pos.xy;
+			if(level.maptime < hce_viewUntil && dv.Length() > 16)
+			{
+				HCE_Move(atan2(dv.y, dv.x), hce_walkSpeed);
+				double face = atan2(hce_lastKnown.y - pos.y, hce_lastKnown.x - pos.x);
+				A_SetAngle(angle + clamp(DeltaAngle(angle, face), -hce_turnRate, hce_turnRate), SPF_INTERPOLATE);
+				HCE_PickMoveAnim();
+				return;
+			}
+		}
 		HCE_Brake();
 		double want = atan2(hce_lastKnown.y - pos.y, hce_lastKnown.x - pos.x);
 		A_SetAngle(angle + clamp(DeltaAngle(angle, want), -hce_turnRate, hce_turnRate), SPF_INTERPOLATE);
@@ -4932,10 +4978,14 @@ class HaloDoom_EnemyBase : Actor abstract
 	}
 	double HCE_D(int v) { return HCE_Diff(v, bFRIENDLY); }
 
+	// Aim like an ally (the tags' own lead, tracking and error): the allies always, and an enemy at anything that isn't a
+	// player. The accuracy nerf below is there to make fighting the player fair; against the Marines and the other side
+	// it only left two squads trading misses at a few hundred units for minutes on end
+	bool HCE_TrueAim() { return bFRIENDLY || (target && !target.player); }
 	// The enemy aim-error multiplier: hce_enemyspread (1.75 default); 1.0 for allies.
 	double HCE_SpreadScale()
 	{
-		if(bFRIENDLY) return 1.0;
+		if(HCE_TrueAim()) return 1.0;
 		return max(0.0, HCE_CVarF('hce_enemyspread', 1.75));
 	}
 
@@ -4945,6 +4995,7 @@ class HaloDoom_EnemyBase : Actor abstract
 	{
 		double err = hce_errorAngle;
 		if(bFRIENDLY) return hce_inspired ? err * 0.7 : err;     // Johnson nearby: steadier hands
+		if(HCE_TrueAim()) return err;
 		bool isAuto = hce_patShotsMax >= 4 || hce_burstMax > 0.5;
 		err = max(err, isAuto ? 2.5 : 1.2) * HCE_SpreadScale() * HCE_D(HCE_D_PROJ_ERROR);   // automatics: no laser-accurate tags
 		if(isAuto) err *= min(2.0, 1.0 + 0.12 * hce_burstShot);            // automatic bloom
@@ -5006,9 +5057,9 @@ class HaloDoom_EnemyBase : Actor abstract
 		if(hce_barrel && hce_barrel.health > 0 && level.maptime < hce_barrelUntil && !bHCE_Beam)
 			return hce_barrel.pos + (0, 0, hce_barrel.height * 0.5);      // the barrel beside the target
 		double t = min(35.0, Distance3D(target) / max(4.0, hce_projSpeed));
-		double lead = bFRIENDLY ? hce_leadFraction : min(1.0, hce_leadFraction * 0.5 + HCE_D(HCE_D_LEADING));
+		double lead = HCE_TrueAim() ? hce_leadFraction : min(1.0, hce_leadFraction * 0.5 + HCE_D(HCE_D_LEADING));
 		vector3 want = target.pos + (0, 0, target.height * 0.55) + target.vel * t * lead;
-		if(bFRIENDLY) return want;
+		if(HCE_TrueAim()) return want;
 		double rate = max(0.5, HCE_CVarF('hce_enemytracking', 5.0)) * (1 + 2 * HCE_D(HCE_D_TRACKING));
 		int dt = level.maptime - hce_aimTic;
 		if(hce_aimTic == 0 || dt > 30)

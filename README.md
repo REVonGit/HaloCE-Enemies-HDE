@@ -76,6 +76,7 @@ HDE (Local_DEV) -> HaloCE_Covenant.pk3 -> HaloCE_Flood / HaloCE_Sentinels / Halo
 * **Engineer:** from Halo CE Ruby's Rebalance.
 * **Blind Wolf:** created by SOI_7.
 * **Marine kit:** the extra Marine accessories and permutations are Elefant's.
+* **Hydra and Pulse Carbine:** the Halo CE-styled models are REV's own.
 * **Additional Brute and Elite content:** by Shigure (the Ultra Zealot's armour and arm shield among it).
 * **Elite Vanguard animations:** by Masterz1337 and Ruby of Blue (the shield Elite's animations, which the Ultra Zealot's sword stance uses).
 * **Flood Jackal and Flood Wolf:** from SPV3 (CMT); their new voices and sounds by REV; the bile puddle's acid sounds from Left 4 Dead 2's Spitter (Valve); the acid effects from Brackeys' VFX bundle (CC0: particle textures by Kenney and Picster, impact sheet by CodeManu).

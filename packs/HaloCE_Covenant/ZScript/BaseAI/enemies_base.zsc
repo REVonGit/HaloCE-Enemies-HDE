@@ -6100,7 +6100,7 @@ class HaloDoom_EnemyBase : Actor abstract
 		else for(int i = 0; i < 24; i++)
 			A_SpawnParticle("B8A060", 0, random(20, 40), random(3, 6), frandom(0, 360), 0, 0, height * 0.5, frandom(-3, 3), frandom(-3, 3), frandom(0, 4), 0, 0, -0.2);
 		HCE_OnDetonate();
-		if(health > 0) DamageMobj(self, self, health + 50, 'Explosive', DMG_FORCED);
+		if(health > 0) DamageMobj(self, self, health + 50, 'Explosive', DMG_FORCED | DMG_NO_FACTOR);
 	}
 	bool hce_detonated;
 	virtual void HCE_OnDetonate() {}
@@ -6889,7 +6889,7 @@ class HaloDoom_EnemyBase : Actor abstract
 		{
 			hce_burnDying = false;
 			hce_brutality += 3;
-			DamageMobj(null, null, health + 10, 'Fire', DMG_FORCED | DMG_NO_ARMOR);
+			DamageMobj(null, null, health + 10, 'Fire', DMG_FORCED | DMG_NO_ARMOR | DMG_NO_FACTOR);
 			return;
 		}
 		if(hce_burnTics % 18 == 0) hce_moveAngle = angle + frandom(-110, 110);
@@ -6957,7 +6957,7 @@ class HaloDoom_EnemyBase : Actor abstract
 		{
 			hce_forceLimb = gl + 1;
 			hce_brutality += 1;
-			DamageMobj(null, null, health + 50, 'Normal', DMG_FORCED | DMG_NO_ARMOR);
+			DamageMobj(null, null, health + 50, 'Normal', DMG_FORCED | DMG_NO_ARMOR | DMG_NO_FACTOR);
 			return;
 		}
 		if(!HCE_SeverLimb(gl)) return;
@@ -7096,7 +7096,7 @@ class HaloDoom_EnemyBase : Actor abstract
 		{
 			hce_stumpTics = max(hce_stumpTics, 35 * 4 - 2);
 			HCE_StumpTick();
-			if(--hce_bleedOut <= 0) { DamageMobj(null, null, health + 20, 'Bleed', DMG_FORCED | DMG_NO_ARMOR); return true; }
+			if(--hce_bleedOut <= 0) { DamageMobj(null, null, health + 20, 'Bleed', DMG_FORCED | DMG_NO_ARMOR | DMG_NO_FACTOR); return true; }
 		}
 		if(bHCE_Flying) HCE_Hover();
 		if(hce_animLock > 0) { hce_animLock--; HCE_LockedTick(); return true; }
@@ -7113,7 +7113,7 @@ class HaloDoom_EnemyBase : Actor abstract
 		HCE_StumpTick();
 		if(--hce_bleedOut <= 0)
 		{
-			DamageMobj(null, null, health + 20, 'Bleed', DMG_FORCED | DMG_NO_ARMOR);
+			DamageMobj(null, null, health + 20, 'Bleed', DMG_FORCED | DMG_NO_ARMOR | DMG_NO_FACTOR);
 			return true;
 		}
 		if(hce_action != HCE_ACT_FLEE) { hce_action = HCE_ACT_FLEE; hce_panicTics = hce_bleedOut + 35; }

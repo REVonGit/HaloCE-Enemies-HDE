@@ -50,6 +50,7 @@ class HCE_MarineBase : HaloDoom_EnemyBase abstract
 		Tag "Marine";
 		BloodColor "A0 10 10";
 		BloodType "HCE_HaloBlood";
+		DamageFactor 0.35;      // (the user's "Marines need a resilience buff": a hit does a third of its damage)
 	}
 	States
 	{

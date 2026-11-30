@@ -1947,6 +1947,10 @@ def marine_code(meta, mdir, char='Marine'):
             f'\toverride void HCE_BloodHideClass()\n\t{{\n\t\tfor(int i = 0; i < hce_hideSurf.Size(); i++) A_ChangeModel(\'None\', {BLOOD_IDX}, "", \'None\', hce_hideSurf[i], {hid});\n\t}}\n')
 
 
+# the user's "Marines need a resilience buff. They die way too quickly": Halo CE's Marine has 12 points of health here,
+# one plasma bolt; every hit on one does this share of its damage (about three times as hard to kill)
+TOUGHER = {'Marine': '\t\tDamageFactor 0.35;      // (the user\'s "Marines need a resilience buff": a hit does a third of its damage)\n'}
+
 # Halo's collision_height_standing stops at the shoulders (Halo hit-tests the head with its own bone collision): in
 # their stances the heads stand above it, so shots at the top of a head passed over the box and headshots and
 # beheadings were rare. Heights up to the top of the head in the idle stances (head bone + its geometry)
@@ -2297,7 +2301,7 @@ def build(cfg=None):
                   f'\t\tSpecies "HCE_{team[char]}";\n\t\tHaloDoom_EnemyBase.HCE_Enabled true;\n'
                   f'\t\tHaloDoom_EnemyBase.HCE_Team HCE_TEAM_{team[char]};\n'
                   f'\t\tHeight {height};\n\t\tRadius {radius};\n\t\tMass {int(100 * (h / 0.6) ** 2)};\n'
-                  f'\t\tPainChance 0;\n\t\tTag "{char}";\n{blood_props(char)}\t}}\n'
+                  f'\t\tPainChance 0;\n\t\tTag "{char}";\n{blood_props(char)}{TOUGHER.get(char, "")}\t}}\n'
                   f'\tStates\n\t{{\n\tSpawn:\n\t\tHCEM A 1 HCE_Look();\n\t\tLoop;\n\tSee:\n\t\tHCEM A 1 HCE_Think();\n\t\tLoop;\n'
                   f'\tDeath:\n\t\tHCEM A 1 HCE_Die();\n\t\tHCEM A 2 A_NoBlocking;\n'            # no XDeath: gore stays blood-only (see HCE_Gore)
                   f'\tDead:\n\t\tHCEM A 1 HCE_CorpseTick();\n\t\tLoop;\n'

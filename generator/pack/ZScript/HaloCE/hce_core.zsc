@@ -613,6 +613,12 @@ class HCE_RideService : Service
 		// its target, back in its seat's animation after)
 		// (its squad order and the place it holds: a Marine at the wheel of one of HDE-Maps' vehicles drives there)
 		if(request ~== "order") return String.Format("%d %.1f %.1f %.1f", e.hce_squadOrder, e.hce_holdPos.x, e.hce_holdPos.y, e.hce_holdPos.z);
+		// (its hold spot moved, "x y": off the room HDE-Maps keeps round a vehicle a Marine drives)
+		if(request ~== "hold")
+		{
+			Array<String> xy; stringArg.Split(xy, " "); if(xy.Size() < 2 || e.hce_squadOrder != e.HCE_ORDER_HOLD) return "0";
+			e.HCE_HoldSpot((xy[0].ToDouble(), xy[1].ToDouble()), e.hce_holdFace); return "1";
+		}
 		if(request ~== "squad") return e.hce_enabled && e.health > 0 && e.HCE_InSquad() && !e.hce_betrayed ? "1" : "0";
 		if(request ~== "fire")
 		{

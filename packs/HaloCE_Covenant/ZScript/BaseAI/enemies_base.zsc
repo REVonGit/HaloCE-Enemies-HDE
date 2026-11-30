@@ -8072,6 +8072,7 @@ class HaloDoom_EnemyBase : Actor abstract
 	// the knees, then up and to the bay's door), for the Marines' three bodies.
 	// ------------------------------------------------------------------
 	int hce_ride, hce_rideWay;      // 0 not; 1 seated; 2 on its way out; 3 let go, falling
+	Name hce_rideWant; bool hce_rideWantLoop;      // (the seat's animation it is to be in: back in it after a flinch or a shot)
 	String hce_rideBench;            // (the seat it has: '' the Spirit's, or a Pelican bench's)
 	bool hce_rideSolid, hce_rideShoot, hce_rideGrav;
 	// (the body its model is: Halo CE's own four, by the class its kind is made from)
@@ -8098,14 +8099,14 @@ class HaloDoom_EnemyBase : Actor abstract
 	double HCE_RideTurn() { return HCE_RideBody() == 'Hunter' ? 90 : 0; }
 	void HCE_RideAnim(Name n, bool loop)
 	{
-		hce_applyFrame = 0; hce_animLock = 0;
+		hce_applyFrame = 0; hce_animLock = 0; hce_rideWant = n; hce_rideWantLoop = loop;
 		HCE_ApplyAnim(n, 3, loop);
 		hce_curAnim = n; hce_curAnimKind = -1; hce_curLoop = loop; hce_animStartTic = level.maptime;
 	}
 	void HCE_RideSeat(String seat = "")
 	{
 		if(health <= 0) return;
-		hce_rideBench = seat.MakeLower();
+		hce_rideBench = seat.MakeLower(); hce_rideWant = 'None';
 		if(!hce_ride) { hce_rideSolid = bSOLID; hce_rideShoot = bSHOOTABLE; hce_rideGrav = bNOGRAVITY; }
 		hce_ride = 1; bSOLID = false; bSHOOTABLE = false; bNOGRAVITY = true; vel = (0, 0, 0);
 		target = null; lastheard = null; hce_shotsLeft = 0; HCE_StopFireLoop();
@@ -8162,14 +8163,9 @@ class HaloDoom_EnemyBase : Actor abstract
 		if(hce_ride < 3)
 		{
 			vel = (0, 0, 0);
-			// (sat: in its seat's idle again after whatever else played: a flinch, a shot from the seat. Its AI is off,
-			// which counts a held animation down: sat, none is held)
-			if(hce_ride == 1 && HCE_HasSeat())
-			{
-				hce_animLock = 0;
-				String want = hce_rideBench != "" ? hce_rideBench .. " idle" : "cd-passenger idle";
-				if(hce_curAnim != Name(want)) HCE_RideAnim(want, true);
-			}
+			// (sat: in its seat's animation again after whatever else played: a flinch, a shot from the seat. Its AI is
+			// off, which counts a held animation down: sat, none is held)
+			if(hce_ride == 1 && hce_rideWant != 'None' && hce_curAnim != hce_rideWant) { hce_animLock = 0; HCE_RideAnim(hce_rideWant, hce_rideWantLoop); }
 			return true;
 		}
 		if(pos.z > floorz + 1 && waterlevel < 2 && !bNOGRAVITY) return true;

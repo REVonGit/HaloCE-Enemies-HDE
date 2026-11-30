@@ -610,15 +610,17 @@ class HCE_RideService : Service
 		}
 		if(request ~== "end") { e.HCE_RideEnd(intArg != 0); return "1"; }
 		// (the Chief's vehicle orders, HDE-Maps': whether it is one of the player's squad, and a shot from its seat at
-		// its target, sat as it was)
+		// its target, back in its seat's animation after)
 		if(request ~== "squad") return e.hce_enabled && e.health > 0 && e.HCE_InSquad() && !e.hce_betrayed ? "1" : "0";
 		if(request ~== "fire")
 		{
 			if(e.hce_ride != 1 || !e.target || e.target.health <= 0) return "0";
 			e.HCE_FireShot();
-			if(e.HCE_HasSeat()) e.HCE_RideAnim(e.hce_rideBench .. " idle", true);
 			return "1";
 		}
+		// (and the seat's animation HDE-Maps' vehicle asks for: Halo 2's, h2_marine_seats.py's, by its name; looping
+		// if intArg)
+		if(request ~== "anim") { if(e.hce_ride != 1) return "0"; e.HCE_RideAnim(stringArg, intArg != 0); return "1"; }
 		return "";
 	}
 }

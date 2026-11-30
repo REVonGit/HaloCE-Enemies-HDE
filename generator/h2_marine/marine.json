@@ -1,0 +1,1835 @@
+{
+ "tag": "objects\\characters\\marine\\marine",
+ "graph": "objects\\characters\\marine\\marine",
+ "units": "Halo world units (10 feet); quaternions x y z w",
+ "nodes": [
+  {
+   "name": "pelvis",
+   "parent": -1,
+   "t": [
+    -0.008205,
+    0.0,
+    0.36435
+   ],
+   "q": [
+    0.499999,
+    0.5,
+    0.499999,
+    -0.500001
+   ]
+  },
+  {
+   "name": "l_thigh",
+   "parent": 0,
+   "t": [
+    -0.0,
+    0.0,
+    0.036049
+   ],
+   "q": [
+    -0.037802,
+    -0.995527,
+    -0.079839,
+    0.033505
+   ]
+  },
+  {
+   "name": "physics_control",
+   "parent": 0,
+   "t": [
+    -0.36435,
+    0.008205,
+    -1e-06
+   ],
+   "q": [
+    -0.499999,
+    -0.5,
+    -0.499999,
+    -0.500001
+   ]
+  },
+  {
+   "name": "r_thigh",
+   "parent": 0,
+   "t": [
+    0.0,
+    -0.0,
+    -0.036049
+   ],
+   "q": [
+    -0.037803,
+    -0.995527,
+    0.07984,
+    -0.033506
+   ]
+  },
+  {
+   "name": "spine",
+   "parent": 0,
+   "t": [
+    0.034493,
+    -3.8e-05,
+    0.0
+   ],
+   "q": [
+    -2e-06,
+    -1e-06,
+    -0.03843,
+    0.999261
+   ]
+  },
+  {
+   "name": "l_calf",
+   "parent": 1,
+   "t": [
+    0.160327,
+    -0.0,
+    0.0
+   ],
+   "q": [
+    0.0,
+    0.0,
+    0.127849,
+    -0.991794
+   ]
+  },
+  {
+   "name": "r_calf",
+   "parent": 3,
+   "t": [
+    0.160327,
+    0.0,
+    0.0
+   ],
+   "q": [
+    0.0,
+    -0.0,
+    -0.127853,
+    0.991793
+   ]
+  },
+  {
+   "name": "spine1",
+   "parent": 4,
+   "t": [
+    0.047841,
+    -7.4e-05,
+    -0.0
+   ],
+   "q": [
+    -0.0,
+    -0.0,
+    0.051505,
+    0.998673
+   ]
+  },
+  {
+   "name": "l_foot",
+   "parent": 5,
+   "t": [
+    0.156015,
+    0.0,
+    -0.0
+   ],
+   "q": [
+    0.05543,
+    0.035295,
+    -0.085708,
+    -0.994151
+   ]
+  },
+  {
+   "name": "r_foot",
+   "parent": 6,
+   "t": [
+    0.156015,
+    0.0,
+    -0.0
+   ],
+   "q": [
+    0.05543,
+    0.035295,
+    0.085711,
+    0.994151
+   ]
+  },
+  {
+   "name": "l_clavicle",
+   "parent": 7,
+   "t": [
+    0.066163,
+    0.001747,
+    0.013
+   ],
+   "q": [
+    -0.661668,
+    0.017079,
+    -0.749461,
+    0.014548
+   ]
+  },
+  {
+   "name": "neck",
+   "parent": 7,
+   "t": [
+    0.093281,
+    -1.2e-05,
+    -0.0
+   ],
+   "q": [
+    -0.0,
+    0.0,
+    -0.085717,
+    -0.99632
+   ]
+  },
+  {
+   "name": "r_clavicle",
+   "parent": 7,
+   "t": [
+    0.066163,
+    0.001747,
+    -0.013
+   ],
+   "q": [
+    0.661668,
+    -0.017077,
+    -0.749461,
+    0.014546
+   ]
+  },
+  {
+   "name": "l_toe",
+   "parent": 8,
+   "t": [
+    0.051554,
+    0.049897,
+    0.0
+   ],
+   "q": [
+    -0.0,
+    -0.0,
+    -0.707107,
+    -0.707107
+   ]
+  },
+  {
+   "name": "r_toe",
+   "parent": 9,
+   "t": [
+    0.051554,
+    0.049897,
+    0.0
+   ],
+   "q": [
+    0.0,
+    0.0,
+    -0.707107,
+    -0.707107
+   ]
+  },
+  {
+   "name": "l_upperarm",
+   "parent": 10,
+   "t": [
+    0.049719,
+    0.0,
+    0.0
+   ],
+   "q": [
+    -0.018499,
+    -0.371447,
+    0.045627,
+    -0.927148
+   ]
+  },
+  {
+   "name": "head",
+   "parent": 11,
+   "t": [
+    0.015095,
+    0.0,
+    0.0
+   ],
+   "q": [
+    -0.0,
+    -0.0,
+    0.024732,
+    -0.999694
+   ]
+  },
+  {
+   "name": "r_upperarm",
+   "parent": 12,
+   "t": [
+    0.049719,
+    -0.0,
+    0.0
+   ],
+   "q": [
+    -0.018499,
+    -0.371447,
+    -0.045627,
+    0.927148
+   ]
+  },
+  {
+   "name": "l_forearm",
+   "parent": 15,
+   "t": [
+    0.107066,
+    -0.0,
+    0.0
+   ],
+   "q": [
+    -0.0,
+    -0.0,
+    0.167878,
+    -0.985808
+   ]
+  },
+  {
+   "name": "eye_left",
+   "parent": 16,
+   "t": [
+    0.045029,
+    0.025706,
+    0.012
+   ],
+   "q": [
+    -0.535679,
+    -0.461571,
+    -0.461571,
+    -0.535679
+   ]
+  },
+  {
+   "name": "eye_right",
+   "parent": 16,
+   "t": [
+    0.045029,
+    0.025706,
+    -0.012
+   ],
+   "q": [
+    -0.535679,
+    -0.461571,
+    -0.461571,
+    -0.535679
+   ]
+  },
+  {
+   "name": "f_l_brow_inner",
+   "parent": 16,
+   "t": [
+    0.053041,
+    0.03413,
+    0.005
+   ],
+   "q": [
+    -0.535679,
+    -0.461571,
+    -0.461571,
+    -0.535679
+   ]
+  },
+  {
+   "name": "f_l_brow_outer",
+   "parent": 16,
+   "t": [
+    0.052449,
+    0.030174,
+    0.018
+   ],
+   "q": [
+    -0.607692,
+    -0.361539,
+    -0.547579,
+    -0.44739
+   ]
+  },
+  {
+   "name": "f_l_cheek",
+   "parent": 16,
+   "t": [
+    0.035932,
+    0.034665,
+    0.016
+   ],
+   "q": [
+    -0.57387,
+    -0.413127,
+    -0.506502,
+    -0.493412
+   ]
+  },
+  {
+   "name": "f_l_eyelid_lower",
+   "parent": 16,
+   "t": [
+    0.042906,
+    0.030589,
+    0.0125
+   ],
+   "q": [
+    -0.535679,
+    -0.461571,
+    -0.461571,
+    -0.535679
+   ]
+  },
+  {
+   "name": "f_l_eyelid_upper",
+   "parent": 16,
+   "t": [
+    0.047851,
+    0.02985,
+    0.0125
+   ],
+   "q": [
+    -0.535679,
+    -0.461571,
+    -0.461571,
+    -0.535679
+   ]
+  },
+  {
+   "name": "f_l_lip_upper",
+   "parent": 16,
+   "t": [
+    0.02374,
+    0.041037,
+    0.0055
+   ],
+   "q": [
+    -0.555303,
+    -0.437766,
+    -0.484498,
+    -0.515035
+   ]
+  },
+  {
+   "name": "f_l_mouth",
+   "parent": 16,
+   "t": [
+    0.019266,
+    0.038167,
+    0.0115
+   ],
+   "q": [
+    -0.607692,
+    -0.361539,
+    -0.547579,
+    -0.44739
+   ]
+  },
+  {
+   "name": "f_r_brow_inner",
+   "parent": 16,
+   "t": [
+    0.053041,
+    0.03413,
+    -0.005
+   ],
+   "q": [
+    -0.535679,
+    -0.461571,
+    -0.461571,
+    -0.535679
+   ]
+  },
+  {
+   "name": "f_r_brow_outer",
+   "parent": 16,
+   "t": [
+    0.052449,
+    0.030174,
+    -0.018
+   ],
+   "q": [
+    -0.44739,
+    -0.547578,
+    -0.361539,
+    -0.607692
+   ]
+  },
+  {
+   "name": "f_r_cheek",
+   "parent": 16,
+   "t": [
+    0.035932,
+    0.034665,
+    -0.016
+   ],
+   "q": [
+    -0.493412,
+    -0.506502,
+    -0.413127,
+    -0.573869
+   ]
+  },
+  {
+   "name": "f_r_eyelid_lower",
+   "parent": 16,
+   "t": [
+    0.042906,
+    0.030589,
+    -0.0125
+   ],
+   "q": [
+    -0.535679,
+    -0.461571,
+    -0.461571,
+    -0.535679
+   ]
+  },
+  {
+   "name": "f_r_eyelid_upper",
+   "parent": 16,
+   "t": [
+    0.047851,
+    0.02985,
+    -0.0125
+   ],
+   "q": [
+    -0.535679,
+    -0.461571,
+    -0.461571,
+    -0.535679
+   ]
+  },
+  {
+   "name": "f_r_lip_upper",
+   "parent": 16,
+   "t": [
+    0.02374,
+    0.041037,
+    -0.0055
+   ],
+   "q": [
+    -0.515036,
+    -0.484498,
+    -0.437766,
+    -0.555302
+   ]
+  },
+  {
+   "name": "f_r_mouth",
+   "parent": 16,
+   "t": [
+    0.019266,
+    0.038167,
+    -0.0115
+   ],
+   "q": [
+    -0.44739,
+    -0.547578,
+    -0.361539,
+    -0.607692
+   ]
+  },
+  {
+   "name": "jaw",
+   "parent": 16,
+   "t": [
+    0.01866,
+    0.00954,
+    -0.0
+   ],
+   "q": [
+    0.0,
+    2e-06,
+    -0.797248,
+    -0.603652
+   ]
+  },
+  {
+   "name": "r_forearm",
+   "parent": 17,
+   "t": [
+    0.107066,
+    0.0,
+    0.0
+   ],
+   "q": [
+    0.0,
+    0.0,
+    0.167878,
+    -0.985808
+   ]
+  },
+  {
+   "name": "l_hand",
+   "parent": 18,
+   "t": [
+    0.097067,
+    -0.0,
+    0.0
+   ],
+   "q": [
+    -0.727791,
+    0.000845,
+    0.071162,
+    0.682097
+   ]
+  },
+  {
+   "name": "f_l_lip_lower",
+   "parent": 35,
+   "t": [
+    0.032063,
+    -0.00771,
+    0.005
+   ],
+   "q": [
+    -0.684219,
+    0.178454,
+    0.118143,
+    -0.697166
+   ]
+  },
+  {
+   "name": "f_r_lip_lower",
+   "parent": 35,
+   "t": [
+    0.032063,
+    -0.00771,
+    -0.005
+   ],
+   "q": [
+    -0.697169,
+    0.118141,
+    0.178456,
+    -0.684216
+   ]
+  },
+  {
+   "name": "r_hand",
+   "parent": 36,
+   "t": [
+    0.097067,
+    0.0,
+    0.0
+   ],
+   "q": [
+    0.727791,
+    -0.000845,
+    0.071162,
+    0.682097
+   ]
+  },
+  {
+   "name": "l_index1",
+   "parent": 37,
+   "t": [
+    0.032009,
+    -0.003168,
+    -0.009579
+   ],
+   "q": [
+    -0.040833,
+    -0.028572,
+    -0.131168,
+    -0.990107
+   ]
+  },
+  {
+   "name": "l_ring1",
+   "parent": 37,
+   "t": [
+    0.032009,
+    -0.004748,
+    0.003356
+   ],
+   "q": [
+    0.041581,
+    0.096751,
+    -0.288536,
+    -0.95166
+   ]
+  },
+  {
+   "name": "l_thumb1",
+   "parent": 37,
+   "t": [
+    0.010781,
+    0.002523,
+    -0.010802
+   ],
+   "q": [
+    0.702853,
+    0.322043,
+    0.105457,
+    0.625431
+   ]
+  },
+  {
+   "name": "r_index1",
+   "parent": 40,
+   "t": [
+    0.032009,
+    -0.003168,
+    0.009579
+   ],
+   "q": [
+    0.040833,
+    0.028572,
+    -0.131168,
+    -0.990107
+   ]
+  },
+  {
+   "name": "r_ring1",
+   "parent": 40,
+   "t": [
+    0.032009,
+    -0.004748,
+    -0.003356
+   ],
+   "q": [
+    -0.041581,
+    -0.096751,
+    -0.288536,
+    -0.95166
+   ]
+  },
+  {
+   "name": "r_thumb1",
+   "parent": 40,
+   "t": [
+    0.010781,
+    0.002523,
+    0.010802
+   ],
+   "q": [
+    0.702853,
+    0.322043,
+    -0.105457,
+    -0.625431
+   ]
+  },
+  {
+   "name": "l_index2",
+   "parent": 41,
+   "t": [
+    0.017116,
+    0.0,
+    0.0
+   ],
+   "q": [
+    -0.0,
+    0.0,
+    -0.34202,
+    -0.939693
+   ]
+  },
+  {
+   "name": "l_ring2",
+   "parent": 42,
+   "t": [
+    0.013014,
+    -0.0,
+    0.0
+   ],
+   "q": [
+    -0.0,
+    -0.0,
+    -0.461749,
+    -0.887011
+   ]
+  },
+  {
+   "name": "l_thumb2",
+   "parent": 43,
+   "t": [
+    0.01424,
+    0.0,
+    0.0
+   ],
+   "q": [
+    -0.0,
+    0.0,
+    -0.108867,
+    -0.994056
+   ]
+  },
+  {
+   "name": "r_index2",
+   "parent": 44,
+   "t": [
+    0.017116,
+    0.0,
+    -0.0
+   ],
+   "q": [
+    0.0,
+    -0.0,
+    -0.34202,
+    -0.939693
+   ]
+  },
+  {
+   "name": "r_ring2",
+   "parent": 45,
+   "t": [
+    0.013014,
+    -0.0,
+    0.0
+   ],
+   "q": [
+    0.0,
+    0.0,
+    -0.461749,
+    -0.887011
+   ]
+  },
+  {
+   "name": "r_thumb2",
+   "parent": 46,
+   "t": [
+    0.01424,
+    0.0,
+    0.0
+   ],
+   "q": [
+    -0.0,
+    0.0,
+    0.108867,
+    0.994056
+   ]
+  }
+ ],
+ "markers": [
+  {
+   "name": "body",
+   "region": -1,
+   "permutation": -1,
+   "node": "spine1",
+   "t": [
+    0.017839,
+    0.00979,
+    -0.0
+   ],
+   "q": [
+    -0.477922,
+    -0.521144,
+    -0.521144,
+    -0.477921
+   ],
+   "scale": 0.0,
+   "at": [
+    -0.001738,
+    -0.0,
+    0.464113
+   ],
+   "facing": [
+    0.0,
+    0.056294,
+    0.0,
+    0.998414
+   ]
+  },
+  {
+   "name": "head",
+   "region": -1,
+   "permutation": -1,
+   "node": "head",
+   "t": [
+    0.039552,
+    0.004043,
+    -0.0
+   ],
+   "q": [
+    -0.53568,
+    -0.461572,
+    -0.461571,
+    -0.535678
+   ],
+   "scale": 0.0,
+   "at": [
+    0.00325,
+    -0.0,
+    0.593106
+   ],
+   "facing": [
+    1e-06,
+    0.0,
+    -0.0,
+    1.0
+   ]
+  },
+  {
+   "name": "left_foot",
+   "region": -1,
+   "permutation": -1,
+   "node": "l_foot",
+   "t": [
+    0.051474,
+    0.026745,
+    -0.0026
+   ],
+   "q": [
+    0.473146,
+    0.525483,
+    -0.473146,
+    -0.525483
+   ],
+   "scale": 0.0,
+   "at": [
+    -0.000401,
+    0.062373,
+    3.2e-05
+   ],
+   "facing": [
+    0.0,
+    0.0,
+    -0.087156,
+    -0.996195
+   ]
+  },
+  {
+   "name": "left_hand",
+   "region": -1,
+   "permutation": -1,
+   "node": "l_hand",
+   "t": [
+    0.030317,
+    0.005326,
+    -0.001431
+   ],
+   "q": [
+    -0.999995,
+    0.001122,
+    0.001784,
+    -0.002492
+   ],
+   "scale": 0.0,
+   "at": [
+    0.034731,
+    0.196946,
+    0.32472
+   ],
+   "facing": [
+    -0.226376,
+    -0.586402,
+    -0.165818,
+    -0.759863
+   ]
+  },
+  {
+   "name": "right_foot",
+   "region": -1,
+   "permutation": -1,
+   "node": "r_foot",
+   "t": [
+    0.051475,
+    0.026754,
+    0.002694
+   ],
+   "q": [
+    -0.525482,
+    -0.473147,
+    0.525482,
+    0.473147
+   ],
+   "scale": 0.0,
+   "at": [
+    -0.000418,
+    -0.062467,
+    3.2e-05
+   ],
+   "facing": [
+    -0.0,
+    -0.0,
+    -0.087156,
+    0.996195
+   ]
+  },
+  {
+   "name": "right_hand",
+   "region": -1,
+   "permutation": -1,
+   "node": "r_hand",
+   "t": [
+    0.031688,
+    0.008466,
+    -0.010484
+   ],
+   "q": [
+    0.004861,
+    -0.046907,
+    0.006556,
+    -0.998866
+   ],
+   "scale": 0.0,
+   "at": [
+    0.023497,
+    -0.196816,
+    0.319477
+   ],
+   "facing": [
+    -0.226914,
+    0.622636,
+    -0.176495,
+    0.727794
+   ]
+  }
+ ],
+ "regions": [
+  {
+   "name": "body",
+   "permutations": [
+    "standard",
+    "odst",
+    "wounded",
+    "dress"
+   ]
+  },
+  {
+   "name": "comm_pack",
+   "permutations": [
+    "on"
+   ]
+  },
+  {
+   "name": "head",
+   "permutations": [
+    "smith",
+    "banks",
+    "dion",
+    "odst",
+    "wounded",
+    "morgan",
+    "perez",
+    "walter",
+    "johnson"
+   ]
+  },
+  {
+   "name": "helmet",
+   "permutations": [
+    "on",
+    "dress",
+    "pilot",
+    "hat"
+   ]
+  },
+  {
+   "name": "mic_head",
+   "permutations": [
+    "on"
+   ]
+  },
+  {
+   "name": "packs_abdomin",
+   "permutations": [
+    "on"
+   ]
+  },
+  {
+   "name": "packs_arms",
+   "permutations": [
+    "on"
+   ]
+  },
+  {
+   "name": "packs_chest",
+   "permutations": [
+    "on"
+   ]
+  },
+  {
+   "name": "packs_thigh",
+   "permutations": [
+    "on"
+   ]
+  }
+ ],
+ "meshes": [
+  {
+   "name": "body:standard",
+   "material": "marine_standard",
+   "vertices": 1180,
+   "triangles": 1230
+  },
+  {
+   "name": "body:odst",
+   "material": "odst_armor",
+   "vertices": 1603,
+   "triangles": 1560
+  },
+  {
+   "name": "body:wounded",
+   "material": "marine_wounded",
+   "vertices": 1173,
+   "triangles": 1230
+  },
+  {
+   "name": "body:dress",
+   "material": "marine_standard",
+   "vertices": 272,
+   "triangles": 236
+  },
+  {
+   "name": "body:dress",
+   "material": "marine_dress",
+   "vertices": 1525,
+   "triangles": 1152
+  },
+  {
+   "name": "body:dress",
+   "material": "marine_medals",
+   "vertices": 54,
+   "triangles": 32
+  },
+  {
+   "name": "comm_pack:on",
+   "material": "comm_pack",
+   "vertices": 162,
+   "triangles": 96
+  },
+  {
+   "name": "comm_pack:on",
+   "material": "comm_pack",
+   "vertices": 120,
+   "triangles": 62
+  },
+  {
+   "name": "head:smith",
+   "material": "head_smith",
+   "vertices": 402,
+   "triangles": 430
+  },
+  {
+   "name": "head:smith",
+   "material": "eyes_blue",
+   "vertices": 68,
+   "triangles": 106
+  },
+  {
+   "name": "head:smith",
+   "material": "teeth",
+   "vertices": 40,
+   "triangles": 24
+  },
+  {
+   "name": "head:banks",
+   "material": "head_banks",
+   "vertices": 400,
+   "triangles": 432
+  },
+  {
+   "name": "head:banks",
+   "material": "eyes_blue",
+   "vertices": 68,
+   "triangles": 106
+  },
+  {
+   "name": "head:banks",
+   "material": "teeth",
+   "vertices": 40,
+   "triangles": 24
+  },
+  {
+   "name": "head:dion",
+   "material": "teeth",
+   "vertices": 40,
+   "triangles": 24
+  },
+  {
+   "name": "head:dion",
+   "material": "eyes_brown",
+   "vertices": 68,
+   "triangles": 110
+  },
+  {
+   "name": "head:dion",
+   "material": "head_dion",
+   "vertices": 399,
+   "triangles": 432
+  },
+  {
+   "name": "head:odst",
+   "material": "odst_armor",
+   "vertices": 247,
+   "triangles": 276
+  },
+  {
+   "name": "head:odst",
+   "material": "odst_visor",
+   "vertices": 28,
+   "triangles": 30
+  },
+  {
+   "name": "head:wounded",
+   "material": "head_wounded",
+   "vertices": 368,
+   "triangles": 382
+  },
+  {
+   "name": "head:wounded",
+   "material": "eyes_blue",
+   "vertices": 68,
+   "triangles": 106
+  },
+  {
+   "name": "head:wounded",
+   "material": "teeth",
+   "vertices": 24,
+   "triangles": 16
+  },
+  {
+   "name": "head:morgan",
+   "material": "head_morgan",
+   "vertices": 399,
+   "triangles": 428
+  },
+  {
+   "name": "head:morgan",
+   "material": "eyes_brown",
+   "vertices": 68,
+   "triangles": 106
+  },
+  {
+   "name": "head:morgan",
+   "material": "teeth",
+   "vertices": 40,
+   "triangles": 24
+  },
+  {
+   "name": "head:perez",
+   "material": "head_perez",
+   "vertices": 404,
+   "triangles": 430
+  },
+  {
+   "name": "head:perez",
+   "material": "eyes_blue",
+   "vertices": 68,
+   "triangles": 110
+  },
+  {
+   "name": "head:perez",
+   "material": "teeth",
+   "vertices": 40,
+   "triangles": 24
+  },
+  {
+   "name": "head:walter",
+   "material": "head_walter",
+   "vertices": 408,
+   "triangles": 430
+  },
+  {
+   "name": "head:walter",
+   "material": "eyes_brown",
+   "vertices": 68,
+   "triangles": 106
+  },
+  {
+   "name": "head:walter",
+   "material": "teeth",
+   "vertices": 40,
+   "triangles": 24
+  },
+  {
+   "name": "head:johnson",
+   "material": "eyes_brown",
+   "vertices": 72,
+   "triangles": 110
+  },
+  {
+   "name": "head:johnson",
+   "material": "teeth",
+   "vertices": 40,
+   "triangles": 24
+  },
+  {
+   "name": "head:johnson",
+   "material": "head_johnson",
+   "vertices": 324,
+   "triangles": 382
+  },
+  {
+   "name": "helmet:on",
+   "material": "helmet_standard",
+   "vertices": 158,
+   "triangles": 172
+  },
+  {
+   "name": "helmet:dress",
+   "material": "marine_dress",
+   "vertices": 172,
+   "triangles": 168
+  },
+  {
+   "name": "helmet:dress",
+   "material": "marine_medals",
+   "vertices": 6,
+   "triangles": 4
+  },
+  {
+   "name": "helmet:pilot",
+   "material": "helmet_pilot_visor",
+   "vertices": 104,
+   "triangles": 148
+  },
+  {
+   "name": "helmet:pilot",
+   "material": "helmet_pilot",
+   "vertices": 379,
+   "triangles": 354
+  },
+  {
+   "name": "helmet:hat",
+   "material": "hat",
+   "vertices": 62,
+   "triangles": 68
+  },
+  {
+   "name": "mic_head:on",
+   "material": "packs",
+   "vertices": 3,
+   "triangles": 1
+  },
+  {
+   "name": "packs_abdomin:on",
+   "material": "packs",
+   "vertices": 175,
+   "triangles": 130
+  },
+  {
+   "name": "packs_arms:on",
+   "material": "packs",
+   "vertices": 56,
+   "triangles": 48
+  },
+  {
+   "name": "packs_chest:on",
+   "material": "packs",
+   "vertices": 134,
+   "triangles": 100
+  },
+  {
+   "name": "packs_thigh:on",
+   "material": "packs",
+   "vertices": 40,
+   "triangles": 34
+  }
+ ],
+ "shaders": {
+  "head_smith": {
+   "tag": "objects\\characters\\marine\\shaders\\head_smith",
+   "bitmaps": [
+    "objects\\characters\\marine\\bitmaps\\head_smith_bump",
+    "objects\\characters\\marine\\bitmaps\\head_smith",
+    "objects\\bitmaps\\detail_maps\\skin_human",
+    "rasterizer\\linear_corner_fade"
+   ]
+  },
+  "helmet_standard": {
+   "tag": "objects\\characters\\marine\\shaders\\helmet_standard",
+   "bitmaps": [
+    "objects\\characters\\marine\\bitmaps\\helmet_standard_bump",
+    "objects\\characters\\marine\\bitmaps\\helmet_standard",
+    "objects\\bitmaps\\detail_maps\\metal_dirty",
+    "rasterizer\\linear_corner_fade"
+   ]
+  },
+  "marine_standard": {
+   "tag": "objects\\characters\\marine\\shaders\\marine_standard",
+   "bitmaps": [
+    "objects\\characters\\marine\\bitmaps\\marine_standard_bump",
+    "objects\\characters\\marine\\bitmaps\\marine_standard",
+    "objects\\bitmaps\\detail_maps\\fabric",
+    "rasterizer\\linear_corner_fade"
+   ]
+  },
+  "head_banks": {
+   "tag": "objects\\characters\\marine\\shaders\\head_banks",
+   "bitmaps": [
+    "objects\\characters\\marine\\bitmaps\\head_smith_bump",
+    "objects\\characters\\marine\\bitmaps\\head_banks",
+    "objects\\bitmaps\\detail_maps\\skin_human",
+    "rasterizer\\linear_corner_fade"
+   ]
+  },
+  "head_dion": {
+   "tag": "objects\\characters\\marine\\shaders\\head_dion",
+   "bitmaps": [
+    "objects\\characters\\marine\\bitmaps\\head_dion_bump",
+    "objects\\characters\\marine\\bitmaps\\head_dion",
+    "objects\\bitmaps\\detail_maps\\skin_human",
+    "rasterizer\\linear_corner_fade"
+   ]
+  },
+  "packs": {
+   "tag": "objects\\characters\\marine\\shaders\\packs",
+   "bitmaps": [
+    "objects\\characters\\marine\\bitmaps\\packs_bump",
+    "objects\\characters\\marine\\bitmaps\\packs",
+    "objects\\bitmaps\\detail_maps\\vinyl",
+    "rasterizer\\linear_corner_fade"
+   ]
+  },
+  "odst_armor": {
+   "tag": "objects\\characters\\marine\\shaders\\odst_armor",
+   "bitmaps": [
+    "objects\\characters\\marine\\bitmaps\\marine_odst_bump",
+    "objects\\characters\\marine\\bitmaps\\marine_odst",
+    "objects\\bitmaps\\detail_maps\\metal_dirty",
+    "rasterizer\\linear_corner_fade"
+   ]
+  },
+  "odst_visor": {
+   "tag": "objects\\characters\\marine\\shaders\\odst_visor",
+   "bitmaps": [
+    "objects\\characters\\marine\\bitmaps\\marine_odst_bump",
+    "shaders\\default_bitmaps\\bitmaps\\default_vector",
+    "objects\\characters\\marine\\bitmaps\\marine_odst",
+    "objects\\bitmaps\\reflection_maps\\dark_gray",
+    "rasterizer\\linear_corner_fade"
+   ]
+  },
+  "head_wounded": {
+   "tag": "objects\\characters\\marine\\shaders\\head_wounded",
+   "bitmaps": [
+    "objects\\characters\\marine\\bitmaps\\head_wounded_bump",
+    "objects\\characters\\marine\\bitmaps\\head_wounded",
+    "objects\\bitmaps\\detail_maps\\skin_human",
+    "rasterizer\\linear_corner_fade"
+   ]
+  },
+  "marine_wounded": {
+   "tag": "objects\\characters\\marine\\shaders\\marine_wounded",
+   "bitmaps": [
+    "objects\\characters\\marine\\bitmaps\\marine_wounded_bump",
+    "objects\\characters\\marine\\bitmaps\\marine_wounded",
+    "shaders\\default_bitmaps\\bitmaps\\default_detail",
+    "rasterizer\\linear_corner_fade"
+   ]
+  },
+  "head_morgan": {
+   "tag": "objects\\characters\\marine\\shaders\\head_morgan",
+   "bitmaps": [
+    "objects\\characters\\marine\\bitmaps\\head_morgan_bump",
+    "objects\\characters\\marine\\bitmaps\\head_morgan",
+    "objects\\bitmaps\\detail_maps\\skin_human",
+    "rasterizer\\linear_corner_fade"
+   ]
+  },
+  "head_perez": {
+   "tag": "objects\\characters\\marine\\shaders\\head_perez",
+   "bitmaps": [
+    "objects\\characters\\marine\\bitmaps\\head_perez_bump",
+    "objects\\characters\\marine\\bitmaps\\head_perez",
+    "objects\\bitmaps\\detail_maps\\skin_human",
+    "rasterizer\\linear_corner_fade"
+   ]
+  },
+  "head_walter": {
+   "tag": "objects\\characters\\marine\\shaders\\head_walter",
+   "bitmaps": [
+    "objects\\characters\\marine\\bitmaps\\head_walter_bump",
+    "objects\\characters\\marine\\bitmaps\\head_walter",
+    "objects\\bitmaps\\detail_maps\\skin_human",
+    "rasterizer\\linear_corner_fade"
+   ]
+  },
+  "marine_dress": {
+   "tag": "objects\\characters\\marine\\shaders\\marine_dress",
+   "bitmaps": [
+    "objects\\characters\\lord_hood\\bitmaps\\lord_hood_main_bump",
+    "objects\\characters\\lord_hood\\bitmaps\\lord_hood_main",
+    "objects\\bitmaps\\detail_maps\\fabric",
+    "objects\\characters\\lord_hood\\bitmaps\\dress_white_cc",
+    "rasterizer\\linear_corner_fade"
+   ]
+  },
+  "marine_medals": {
+   "tag": "objects\\characters\\marine\\shaders\\marine_medals",
+   "bitmaps": [
+    "objects\\characters\\lord_hood\\bitmaps\\lord_hood_badging_bump",
+    "shaders\\default_bitmaps\\bitmaps\\color_white",
+    "objects\\characters\\lord_hood\\bitmaps\\lord_hood_badging",
+    "shaders\\default_bitmaps\\bitmaps\\default_detail",
+    "rasterizer\\linear_corner_fade"
+   ]
+  },
+  "eyes_blue": {
+   "tag": "objects\\characters\\marine\\shaders\\eyes_blue",
+   "bitmaps": [
+    "shaders\\default_bitmaps\\bitmaps\\default_vector",
+    "shaders\\default_bitmaps\\bitmaps\\default_vector",
+    "objects\\characters\\marine\\bitmaps\\eyes_blue",
+    "shaders\\default_bitmaps\\bitmaps\\default_detail",
+    "objects\\bitmaps\\reflection_maps\\glassy_sharp_reflections",
+    "rasterizer\\linear_corner_fade"
+   ]
+  },
+  "eyes_brown": {
+   "tag": "objects\\characters\\marine\\shaders\\eyes_brown",
+   "bitmaps": [
+    "shaders\\default_bitmaps\\bitmaps\\default_vector",
+    "shaders\\default_bitmaps\\bitmaps\\default_vector",
+    "objects\\characters\\marine\\bitmaps\\eyes_brown",
+    "shaders\\default_bitmaps\\bitmaps\\default_detail",
+    "objects\\bitmaps\\reflection_maps\\glassy_sharp_reflections",
+    "rasterizer\\linear_corner_fade"
+   ]
+  },
+  "teeth": {
+   "tag": "objects\\characters\\marine\\shaders\\teeth",
+   "bitmaps": [
+    "objects\\characters\\marine\\bitmaps\\teeth_bump",
+    "shaders\\default_bitmaps\\bitmaps\\color_white",
+    "objects\\characters\\marine\\bitmaps\\teeth",
+    "shaders\\default_bitmaps\\bitmaps\\default_detail",
+    "rasterizer\\linear_corner_fade"
+   ]
+  },
+  "helmet_pilot_visor": {
+   "tag": "objects\\characters\\marine\\shaders\\helmet_pilot_visor",
+   "bitmaps": [
+    "objects\\characters\\marine\\bitmaps\\helmet_pilot_bump",
+    "shaders\\default_bitmaps\\bitmaps\\default_vector",
+    "objects\\characters\\marine\\bitmaps\\helmet_pilot",
+    "shaders\\default_bitmaps\\bitmaps\\default_detail",
+    "objects\\bitmaps\\reflection_maps\\dark_gray",
+    "rasterizer\\linear_corner_fade"
+   ]
+  },
+  "helmet_pilot": {
+   "tag": "objects\\characters\\marine\\shaders\\helmet_pilot",
+   "bitmaps": [
+    "objects\\characters\\marine\\bitmaps\\helmet_pilot_bump",
+    "objects\\characters\\marine\\bitmaps\\helmet_pilot",
+    "shaders\\default_bitmaps\\bitmaps\\default_detail",
+    "rasterizer\\linear_corner_fade"
+   ]
+  },
+  "hat": {
+   "tag": "objects\\characters\\marine\\shaders\\hat",
+   "bitmaps": [
+    "objects\\characters\\marine\\bitmaps\\hat_bump",
+    "objects\\characters\\marine\\bitmaps\\hat",
+    "shaders\\default_bitmaps\\bitmaps\\default_detail",
+    "rasterizer\\linear_corner_fade"
+   ]
+  },
+  "head_johnson": {
+   "tag": "objects\\characters\\marine\\shaders\\head_johnson",
+   "bitmaps": [
+    "objects\\characters\\marine\\bitmaps\\head_johnson_bump",
+    "objects\\characters\\marine\\bitmaps\\head_johnson",
+    "objects\\bitmaps\\detail_maps\\skin_human",
+    "rasterizer\\linear_corner_fade"
+   ]
+  },
+  "comm_pack": {
+   "tag": "objects\\characters\\marine\\shaders\\comm_pack",
+   "bitmaps": [
+    "objects\\characters\\marine\\bitmaps\\comm_pack_bump",
+    "objects\\characters\\marine\\bitmaps\\comm_pack",
+    "shaders\\default_bitmaps\\bitmaps\\default_detail",
+    "rasterizer\\linear_corner_fade"
+   ]
+  }
+ },
+ "animations": [
+  {
+   "name": "banshee_d:enter",
+   "type": "base",
+   "frames": 29,
+   "loop": 0
+  },
+  {
+   "name": "banshee_d:exit",
+   "type": "base",
+   "frames": 29,
+   "loop": 0
+  },
+  {
+   "name": "banshee_d:unarmed:idle",
+   "type": "base",
+   "frames": 59,
+   "loop": 0
+  },
+  {
+   "name": "ghost_d:ejection",
+   "type": "base",
+   "frames": 9,
+   "loop": 0
+  },
+  {
+   "name": "ghost_d:enter",
+   "type": "base",
+   "frames": 28,
+   "loop": 0
+  },
+  {
+   "name": "ghost_d:enter_a",
+   "type": "base",
+   "frames": 28,
+   "loop": 0
+  },
+  {
+   "name": "ghost_d:exit",
+   "type": "base",
+   "frames": 40,
+   "loop": 0
+  },
+  {
+   "name": "ghost_d:unarmed:aim_still_up",
+   "type": "overlay",
+   "frames": 9,
+   "loop": 0
+  },
+  {
+   "name": "ghost_d:unarmed:idle",
+   "type": "base",
+   "frames": 89,
+   "loop": 0
+  },
+  {
+   "name": "scorpion_d:enter",
+   "type": "base",
+   "frames": 64,
+   "loop": 0
+  },
+  {
+   "name": "scorpion_d:enter_a",
+   "type": "base",
+   "frames": 64,
+   "loop": 0
+  },
+  {
+   "name": "scorpion_d:exit",
+   "type": "base",
+   "frames": 54,
+   "loop": 0
+  },
+  {
+   "name": "scorpion_d:unarmed:idle",
+   "type": "base",
+   "frames": 59,
+   "loop": 0
+  },
+  {
+   "name": "warthog_d:ejection",
+   "type": "base",
+   "frames": 9,
+   "loop": 0
+  },
+  {
+   "name": "warthog_d:enter",
+   "type": "base",
+   "frames": 39,
+   "loop": 0
+  },
+  {
+   "name": "warthog_d:exit",
+   "type": "base",
+   "frames": 26,
+   "loop": 0
+  },
+  {
+   "name": "warthog_d:unarmed:aim_still_up",
+   "type": "overlay",
+   "frames": 9,
+   "loop": 0
+  },
+  {
+   "name": "warthog_d:unarmed:idle",
+   "type": "base",
+   "frames": 59,
+   "loop": 0
+  },
+  {
+   "name": "warthog_g:ejection",
+   "type": "base",
+   "frames": 29,
+   "loop": 0
+  },
+  {
+   "name": "warthog_g:enter",
+   "type": "base",
+   "frames": 34,
+   "loop": 0
+  },
+  {
+   "name": "warthog_g:exit",
+   "type": "base",
+   "frames": 37,
+   "loop": 0
+  },
+  {
+   "name": "warthog_g:fire_1",
+   "type": "overlay",
+   "frames": 7,
+   "loop": 0
+  },
+  {
+   "name": "warthog_g:fixed:aim_still_up",
+   "type": "overlay",
+   "frames": 15,
+   "loop": 0
+  },
+  {
+   "name": "warthog_g:fixed:celebrate",
+   "type": "base",
+   "frames": 60,
+   "loop": 0
+  },
+  {
+   "name": "warthog_g:fixed:idle",
+   "type": "base",
+   "frames": 45,
+   "loop": 0
+  },
+  {
+   "name": "warthog_g:fixed:panic",
+   "type": "base",
+   "frames": 26,
+   "loop": 0
+  },
+  {
+   "name": "warthog_p:enter",
+   "type": "base",
+   "frames": 42,
+   "loop": 0
+  },
+  {
+   "name": "warthog_p:exit",
+   "type": "base",
+   "frames": 26,
+   "loop": 0
+  },
+  {
+   "name": "warthog_p:missile:aim_still_up",
+   "type": "overlay",
+   "frames": 9,
+   "loop": 0
+  },
+  {
+   "name": "warthog_p:missile:enter",
+   "type": "base",
+   "frames": 42,
+   "loop": 0
+  },
+  {
+   "name": "warthog_p:missile:exit",
+   "type": "base",
+   "frames": 26,
+   "loop": 0
+  },
+  {
+   "name": "warthog_p:missile:fire_1",
+   "type": "overlay",
+   "frames": 16,
+   "loop": 0
+  },
+  {
+   "name": "warthog_p:missile:idle",
+   "type": "base",
+   "frames": 42,
+   "loop": 0
+  },
+  {
+   "name": "warthog_p:missile:throw_grenade",
+   "type": "overlay",
+   "frames": 19,
+   "loop": 0
+  },
+  {
+   "name": "warthog_p:pistol:aim_still_up",
+   "type": "overlay",
+   "frames": 9,
+   "loop": 0
+  },
+  {
+   "name": "warthog_p:pistol:fire_1",
+   "type": "overlay",
+   "frames": 11,
+   "loop": 0
+  },
+  {
+   "name": "warthog_p:pistol:idle",
+   "type": "base",
+   "frames": 42,
+   "loop": 0
+  },
+  {
+   "name": "warthog_p:pistol:throw_grenade",
+   "type": "overlay",
+   "frames": 19,
+   "loop": 0
+  },
+  {
+   "name": "warthog_p:rifle:aim_still_up",
+   "type": "overlay",
+   "frames": 9,
+   "loop": 0
+  },
+  {
+   "name": "warthog_p:rifle:ejection",
+   "type": "base",
+   "frames": 9,
+   "loop": 0
+  },
+  {
+   "name": "warthog_p:rifle:fire_1",
+   "type": "overlay",
+   "frames": 9,
+   "loop": 0
+  },
+  {
+   "name": "warthog_p:rifle:idle",
+   "type": "base",
+   "frames": 42,
+   "loop": 0
+  },
+  {
+   "name": "warthog_p:rifle:throw_grenade",
+   "type": "overlay",
+   "frames": 19,
+   "loop": 0
+  },
+  {
+   "name": "wraith_d:enter",
+   "type": "base",
+   "frames": 68,
+   "loop": 0
+  },
+  {
+   "name": "wraith_d:enter_a",
+   "type": "base",
+   "frames": 68,
+   "loop": 0
+  },
+  {
+   "name": "wraith_d:exit",
+   "type": "base",
+   "frames": 56,
+   "loop": 0
+  },
+  {
+   "name": "wraith_d:unarmed:idle",
+   "type": "base",
+   "frames": 59,
+   "loop": 0
+  }
+ ],
+ "bounds": [
+  [
+   -0.10804,
+   -0.21333,
+   -0.0
+  ],
+  [
+   0.06803,
+   0.21333,
+   0.72699
+  ]
+ ]
+}

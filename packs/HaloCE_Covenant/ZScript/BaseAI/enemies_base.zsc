@@ -842,6 +842,10 @@ class HaloDoom_EnemyBase : Actor abstract
 	void HCE_Play(int kind, bool loop = true, bool restart = false, int blend = 4, bool force = false)
 	{
 		if(!bDECOUPLEDANIMATIONS) return;
+		// (sat in a seat that has its animation, HDE-Maps' vehicles': the seat's is the only one. A shot's fire animation,
+		// a flinch, an alert, played over it stood him up out of his seat for as long as it blended, the user's "he
+		// jitters")
+		if(hce_ride == 1 && hce_rideWant != 'None' && health > 0) return;
 		// the low-ready walk below the low walk speed; once in it, it holds up to a third over (a follower's speed
 		// hovers round the line, and he flipped between the two walks)
 		double lowTop = hce_lowWalkSpeed * (hce_curAnimKind == HCE_A_LOW_MOVE ? 1.35 : 1.05);

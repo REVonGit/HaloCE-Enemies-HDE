@@ -524,15 +524,15 @@ mixin class HCE_SquadCode
 			double gd = dv.Length(), d = Distance2D(p);
 			// round corners: no straight way to its place, so the newest point on the player's trail it can reach
 			if(d < 900 || CheckSight(p)) hce_nearTic = level.maptime;
-			else if(level.maptime - hce_nearTic > 35 * 20 && d > 1800 && hce_tpAt <= 0) hce_tpAt = level.maptime;
+			else if(level.maptime - hce_nearTic > 35 * 20 && d > 1800 && hce_tpAt <= 0 && hce_tpOK) hce_tpAt = level.maptime;
 			// no way to him for 10 s (no trail to follow, out of sight, well off): he catches up by teleporting
-			if(hce_navLost > 44 && d > 640 && !CheckSight(p) && hce_tpAt <= 0) { hce_tpAt = level.maptime; hce_navLost = 0; }
+			if(hce_navLost > 44 && d > 640 && !CheckSight(p) && hce_tpAt <= 0 && hce_tpOK) { hce_tpAt = level.maptime; hce_navLost = 0; }
 			// stuck in plain sight of him (down a pit with no way up, behind a window): well off for 12 s and not
 			// getting anywhere for 4 s, he teleports too
 			if(d < 320) hce_fmNearTic = level.maptime;
 			if(level.maptime - hce_fmProgTic >= 35 * 4)
 			{
-				if(d > 448 && level.maptime - hce_fmNearTic > 35 * 12 && (pos.xy - hce_fmProgPos).Length() < 48 && hce_tpAt <= 0) hce_tpAt = level.maptime;
+				if(d > 448 && level.maptime - hce_fmNearTic > 35 * 12 && (pos.xy - hce_fmProgPos).Length() < 48 && hce_tpAt <= 0 && hce_tpOK) hce_tpAt = level.maptime;
 				hce_fmProgPos = pos.xy; hce_fmProgTic = level.maptime;
 			}
 			if(gd > 40 && d > 160 && level.maptime % 8 == (hce_scavOff & 7))
@@ -664,6 +664,10 @@ mixin class HCE_SquadCode
 	// up the same way. Holding Marines stay put.
 	// ------------------------------------------------------------------
 	int hce_tpAt, hce_nearTic;
+	// a catch-up teleport (left far behind, stuck, no way to him) only on the player's say: his follow or regroup
+	// order grants one, used up when it happens (the user's "teleports should only happen when the player prompts it
+	// with a follow / regroup command, and that teleport only happens once per command")
+	bool hce_tpOK;
 
 	// Called when a player teleports: every living squad member not holding, within 1536 of where he left and not
 	// already within 400 of where he arrived, is scheduled to teleport after him (20 tics, then 12 more each, +0-6).
@@ -690,11 +694,13 @@ mixin class HCE_SquadCode
 		let p = HCE_SquadPlayer();
 		if(!p || health <= 0) return false;
 		double a0 = p.angle + 180;
+		// (the player in one of HDE-Maps' vehicles: out on the squad's ring round it, never under its wheels)
+		double r0 = p.FindInventory("HDEMP_Riding") ? HCE_VEHICLE_ROOM : 72;
 		for(int r = 0; r < 4; r++)
 			for(int i = 0; i < 8; i++)
 			{
 				double a = a0 + ((i % 2) ? 1 : -1) * ((i + 1) / 2) * 40;
-				vector2 sp = p.pos.xy + AngleToVector(a, 72 + 48 * r);
+				vector2 sp = p.pos.xy + AngleToVector(a, r0 + 48 * r);
 				double fz = HCE_FloorAt(sp.x, sp.y, p.floorz + MaxStepHeight);
 				if(!level.IsPointInLevel((sp, fz + 1)) || abs(fz - p.floorz) > MaxStepHeight) continue;
 				if(HCE_CeilAt(sp.x, sp.y, fz, height) - fz < height + 2) continue;
@@ -705,6 +711,7 @@ mixin class HCE_SquadCode
 				Spawn("HCE_SilentTeleportFog", old); Spawn("HCE_SilentTeleportFog", pos);   // (the teleport's flash, without its sound)
 				hce_cvState = 0; hce_peekTics = 0; hce_doorWait = 0;
 				hce_stuckTics = 0; hce_unstickTics = 0; hce_stuckPos = pos.xy; hce_nearTic = level.maptime;
+				hce_tpOK = false;
 				return true;
 			}
 		hce_tpAt = level.maptime + 35;            // nowhere free yet: try again in a second
@@ -981,6 +988,7 @@ mixin class HCE_SquadCode
 		hce_holdTight = false; hce_viaOn = false; hce_pathX.Clear(); hce_pathY.Clear();
 		if(hce_breach) { hce_breach.Leave(self); hce_breach = null; }
 		if(o == HCE_ORDER_HOLD) hce_holdPos = pos;
+		if(o == HCE_ORDER_FOLLOW || o == HCE_ORDER_REGROUP) hce_tpOK = true;
 		if(o == HCE_ORDER_REGROUP) { hce_regroupUntil = level.maptime + 35 * 8; hce_rgLastDist = 1e9; hce_rgCheckTic = level.maptime + 35 * 2; }
 	}
 
@@ -997,7 +1005,7 @@ mixin class HCE_SquadCode
 		if(hce_rgLastDist > 1e8) hce_rgLastDist = d;                        // the order just came
 		else if(level.maptime >= hce_rgCheckTic)
 		{
-			if(d > hce_rgLastDist - 48 && d > 200) { hce_tpAt = level.maptime + 5; HCE_Brake(); return true; }   // no nearer: stuck
+			if(d > hce_rgLastDist - 48 && d > 200 && hce_tpOK) { hce_tpAt = level.maptime + 5; HCE_Brake(); return true; }   // no nearer: stuck
 			hce_rgLastDist = d; hce_rgCheckTic = level.maptime + int(35 * 1.5);
 		}
 		HCE_StopFireLoop();

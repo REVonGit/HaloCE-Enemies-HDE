@@ -365,7 +365,10 @@ mixin class HCE_SquadCode
 	{
 		if(squad.Size() == 0 || !pl || !pl.player) return;
 		FLineTraceData d;
-		pl.LineTrace(pl.angle, 4096, pl.pitch, TRF_THRUACTORS, pl.player.viewheight, data: d);
+		// (where he looks: from his view, which in one of HDE-Maps' vehicles is its seat's camera, not his own eyes)
+		Actor eye = pl.player.camera;
+		if(eye && eye != pl) pl.LineTrace(eye.angle, 4096, eye.pitch, TRF_THRUACTORS | TRF_ABSPOSITION, eye.pos.z, eye.pos.x, eye.pos.y, data: d);
+		else pl.LineTrace(pl.angle, 4096, pl.pitch, TRF_THRUACTORS, pl.player.viewheight, data: d);
 		vector2 at = d.HitLocation.xy;
 		if(d.HitType == TRACE_HitWall)                    // a wall: the floor in front of it
 			at -= Actor.AngleToVector(pl.angle, squad[0].radius * 2);

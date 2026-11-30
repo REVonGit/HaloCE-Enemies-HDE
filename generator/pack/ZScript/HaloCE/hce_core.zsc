@@ -611,6 +611,8 @@ class HCE_RideService : Service
 		if(request ~== "end") { e.HCE_RideEnd(intArg != 0); return "1"; }
 		// (the Chief's vehicle orders, HDE-Maps': whether it is one of the player's squad, and a shot from its seat at
 		// its target, back in its seat's animation after)
+		// (its squad order and the place it holds: a Marine at the wheel of one of HDE-Maps' vehicles drives there)
+		if(request ~== "order") return String.Format("%d %.1f %.1f %.1f", e.hce_squadOrder, e.hce_holdPos.x, e.hce_holdPos.y, e.hce_holdPos.z);
 		if(request ~== "squad") return e.hce_enabled && e.health > 0 && e.HCE_InSquad() && !e.hce_betrayed ? "1" : "0";
 		if(request ~== "fire")
 		{

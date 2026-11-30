@@ -1,29 +1,31 @@
-"""Halo 2's Marine's vehicle seat animations put on the pack's Marines, Halo CE's (the user's "get the seat animations
-from halo 2"): sitting, climbing in and out, being thrown out, the gunner's and the passenger's shots, for the seats
-of HDE-Maps' vehicles, which are Halo 2's and whose seat markers Halo 2's animations are made for: the Warthog's
-driver, gunner and passenger, and the Ghost's, Scorpion's, Wraith's and Banshee's drivers. Under Halo 2's names
-(warthog_d:unarmed:idle, warthog_p:enter, ghost_d:exit ...), by which HDE-Maps asks for them through the ride
-service (HCE_RideService "anim").
+"""The Spartan's vehicle seat animations put on the pack's Marines (the user's "just give them a retargeted version of
+the spartan animations so they're compatible with all vehicles"): HDE-Maps' Spartan (its tools/cespartan/CESpartan.iqm,
+Halo CE's Spartan) has an animation for every seat of every one of its vehicles, under the names the vehicles ask for
+(Halo 2's, brought over by its tools/h2retarget.py: warthog_p:rifle:idle, ghost_d:enter, mongoose_p:ce:exit,
+scorpion_b_d_l:unarmed:board:var0 ..., and Halo CE's own: scorpionLF rifle idle, W-driver enter ...): sitting,
+climbing in and out, being thrown out, boarding. All of them come over, by their names, for HDE-Maps to ask the ride
+service for (HCE_RideService "anim").
 
-The two skeletons are the same biped (Halo CE's 'bip01 <bone>' is Halo 2's '<bone>'; Halo 2's toes, fingers and face
-bones aside) built in different poses with different bone axes, so a pose is carried over bone by bone in the model's
-space, as HDE-Maps' tools/h2retarget.py does for its Spartan: each CE bone turned from its bind pose by what Halo 2's
-bone has turned from its own, after the turn that lays the CE bone's bind direction (toward its child) on Halo 2's;
-a bone with no child keeps its bind set against its parent, and the ponytail (Halo 2 has none) follows the head.
-The pelvis moves as Halo 2's does. Only Halo 2's base animations: its overlays (the aim and lean screens) are added
-to another pose in Halo.
-Source: h2_marine/marine.iqm and .json (HDE-Maps' tools/h2vehicle_extract.py model() of the MCC's
-single_player_shared.map's objects\\characters\\marine\\marine, its seat animations).
+The two are Halo CE's same biped ('bip01 <bone>', the Marine's ponytail aside), built in their own poses and
+proportions, so a pose is carried over bone by bone in the model's space: each Marine bone turned from its bind pose
+by what the Spartan's has turned from its own, after the turn that lays the Marine bone's bind direction (toward its
+child) on the Spartan's; a bone with no child keeps its bind set against its parent, and the ponytail follows the head.
+The pelvis moves as the Spartan's does.
+Source: HDE-Maps' tools/cespartan/CESpartan.iqm (HDE_MAPS: that repository, by default beside this one).
 Written: the three Marine bodies' IQMs (packs/HaloCE_Marines/models/hce/Marine, MarineArmored, MarineODST).
-    python3 generator/h2_marine_seats.py"""
+    python3 generator/marine_seats.py"""
 import json, os, sys
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, os.path.join(HERE, 'lib')]
 from iqm import read_iqm, write_iqm
-SRC = os.path.join(HERE, 'h2_marine', 'marine')
+SRC = os.path.join(os.environ.get('HDE_MAPS', os.path.join(HERE, '..', '..', 'hde-maps')), 'tools', 'cespartan', 'CESpartan')
 BODIES = [os.path.join(HERE, '..', 'packs', 'HaloCE_Marines', 'models', 'hce', b, b + '.iqm') for b in ('Marine', 'MarineArmored', 'MarineODST')]
-SEATS = ('warthog_d', 'warthog_g', 'warthog_p', 'ghost_d', 'scorpion_d', 'wraith_d', 'banshee_d')
+# the Spartan's own on foot (its walking, standing, crouching, kills and pings): everything else is a seat's
+FOOT = ('stand', 'crouch', 'zstand', 'zcrouch', 'alert', 'h-kill', 's-kill', 's-ping')
+def seat(n): return n.split(':')[0].split(' ')[0] not in FOOT
+# (a first earlier run's names, Halo 2's Marine's: written over, or taken out)
+OLD = ('warthog_d', 'warthog_g', 'warthog_p', 'ghost_d', 'scorpion_d', 'wraith_d', 'banshee_d')
 
 
 def qmul(a, b):
@@ -47,9 +49,9 @@ def world(joints, frame=None):
 
 
 def retarget(CJ):
-    HJ, _, HA = read_iqm(SRC + '.iqm'); info = {a['name']: a for a in json.load(open(SRC + '.json'))['animations']}
+    HJ, _, HA = read_iqm(SRC + '.iqm')
     hn = [j[0] for j in HJ]
-    hmap = [hn.index(j[0].replace('bip01 ', '').replace(' ', '_')) if j[0].replace('bip01 ', '').replace(' ', '_') in hn else -1 for j in CJ]
+    hmap = [hn.index(j[0]) if j[0] in hn else -1 for j in CJ]
     CW = world(CJ); HW = world(HJ)
     kids = {}
     for i, j in enumerate(CJ): kids.setdefault(j[1], []).append(i)
@@ -63,8 +65,7 @@ def retarget(CJ):
         if C[i] is None and CJ[i][1] >= 0: C[i] = C[CJ[i][1]]
     out = {}
     for name, frames in HA.items():
-        a = info.get(name)
-        if not a or a.get('type') != 'base' or name.split(':')[0] not in SEATS: continue
+        if not seat(name): continue
         fr = []
         for f in frames:
             W = world(HJ, f); R = []; loc = []
@@ -86,10 +87,10 @@ def main():
     for p in BODIES:
         J, M, A = read_iqm(p)
         if new is None: new = retarget(J); print('retargeted', len(new), 'animations:', ', '.join(sorted(new)))
-        A = {n: fr for n, fr in A.items() if n.split(':')[0] not in SEATS}      # (written again from Halo 2's each run)
-        A.update(new)
-        loops = lambda n: n.endswith('idle')
-        write_iqm(p, J, M, [dict(name=n, fps=30.0, loop=loops(n) if n.split(':')[0] in SEATS else True,
+        A = {n: fr for n, fr in A.items() if n.split(':')[0] not in OLD and n not in new}      # (written again each run)
+        own = {n.lower() for n in A}
+        A.update({n: fr for n, fr in new.items() if n.lower() not in own})      # (the Marine's own kept: its Pelican benches' p-rider*)
+        write_iqm(p, J, M, [dict(name=n, fps=30.0, loop=True,
                                  frames=[[(tuple(t), tuple(q), tuple(s)) for (t, q, s) in f] for f in (fr if len(fr) > 1 else fr * 2)]) for n, fr in A.items()])
         print('  ', os.path.relpath(p, os.path.join(HERE, '..')), len(A), 'animations')
 

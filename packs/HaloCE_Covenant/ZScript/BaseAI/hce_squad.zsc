@@ -462,6 +462,7 @@ mixin class HCE_SquadCode
 	// player, or walks to its slot in the player's HCE_Formation: a new slot only once it moved enough, trail navigation
 	// round corners, walk / run hysteresis, settling when blocked, matching pace beside a walking player, and turning to
 	// its sector in place. Ends with the move animation and a target scan every 10 tics.
+	const HCE_VEHICLE_ROOM = 400.0;      // (how far off the squad keeps from the player's vehicle)
 	virtual void HCE_Follow()
 	{
 		let p = HCE_SquadPlayer();
@@ -507,6 +508,17 @@ mixin class HCE_SquadCode
 				if(hce_fmSettledBy == (0, 0) && (hce_formSpot == (0, 0) || (hce_fmNewSpot - hce_formSpot).Length() > (hce_fmWalking ? 8 : 40))) hce_formSpot = hce_fmNewSpot;
 				if(abs(DeltaAngle(hce_fmNewFace, hce_formFace)) > 20 || hce_fmTurning) hce_formFace = hce_fmNewFace;
 				hce_formTics = level.maptime + 6;
+			}
+			// the player at the wheel of (or riding) one of HDE-Maps' vehicles: the squad keeps a ring round him, well off
+			// it, for its driver's room (the user's "marines don't crowd around a vehicle once all seats are occupied so
+			// the driver has proper clearance"), each on the ring where he stands; those sent to a seat
+			// (HDEMP_MarineBoarding, HDE-Maps') go to it
+			if(p.FindInventory("HDEMP_Riding") && !FindInventory("HDEMP_MarineBoarding"))
+			{
+				vector2 off = pos.xy - p.pos.xy; double ol = off.Length();
+				off = ol > 1 ? off / ol : (cos(angle + 180), sin(angle + 180));
+				hce_formSpot = p.pos.xy + off * HCE_VEHICLE_ROOM; hce_fmSettledBy = (0, 0);
+				hce_formFace = atan2(-off.y, -off.x);
 			}
 			vector2 dv = hce_formSpot - pos.xy;
 			double gd = dv.Length(), d = Distance2D(p);

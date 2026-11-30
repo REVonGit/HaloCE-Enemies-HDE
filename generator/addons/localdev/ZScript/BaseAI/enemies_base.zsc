@@ -8069,8 +8069,7 @@ class HaloDoom_EnemyBase : Actor abstract
 	//   HCE_RideEnd(fall)   on its own again; fall: let go in the air, in its airborne pose till it lands (its landing)
 	// A seat is named: none, Halo CE's seat in the Spirit's bay (the Covenant's four bodies); 'p-riderlf', 'lm', 'rf',
 	// 'rm': Halo CE's Marines' seats on the Pelican's benches (p-rider<seat> idle and exit: sat with the rifle across
-	// the knees, then up and to the bay's door), for the Marines' three bodies; 'w-driver', 'w-gunner', 'w-passenger',
-	// 'g-driver': theirs in the player's vehicles (HCE_VehicleSeat).
+	// the knees, then up and to the bay's door), for the Marines' three bodies.
 	// ------------------------------------------------------------------
 	int hce_ride, hce_rideWay;      // 0 not; 1 seated; 2 on its way out; 3 let go, falling
 	String hce_rideBench;            // (the seat it has: '' the Spirit's, or a Pelican bench's)
@@ -8093,12 +8092,9 @@ class HaloDoom_EnemyBase : Actor abstract
 	{
 		if(seat == "-") seat = hce_rideBench;
 		Name f = HCE_RideBody();
-		if(f == 'Marine') return seat == "p-riderlf" || seat == "p-riderlm" || seat == "p-riderrf" || seat == "p-riderrm" || HCE_VehicleSeat(seat);
+		if(f == 'Marine') return seat == "p-riderlf" || seat == "p-riderlm" || seat == "p-riderrf" || seat == "p-riderrm";
 		return f != 'None' && seat == "";
 	}
-	// a seat in one of the player's vehicles (HDE-Maps' Warthog, Mongoose, Ghost: the Chief's vehicle orders): sat in
-	// with Halo CE's own idle for it (generator/dropship_anims.py), let go beside it with no way out of its own
-	static bool HCE_VehicleSeat(String seat) { return seat == "w-driver" || seat == "w-gunner" || seat == "w-passenger" || seat == "g-driver"; }
 	double HCE_RideTurn() { return HCE_RideBody() == 'Hunter' ? 90 : 0; }
 	void HCE_RideAnim(Name n, bool loop)
 	{
@@ -8118,7 +8114,7 @@ class HaloDoom_EnemyBase : Actor abstract
 	}
 	int HCE_RideOut()
 	{
-		if(hce_ride != 1 || !HCE_HasSeat() || HCE_VehicleSeat(hce_rideBench)) return 0;
+		if(hce_ride != 1 || !HCE_HasSeat()) return 0;
 		hce_ride = 2;
 		if(hce_rideBench != "")
 		{	// (a Pelican bench's: Halo CE's frames, at 30 a second)

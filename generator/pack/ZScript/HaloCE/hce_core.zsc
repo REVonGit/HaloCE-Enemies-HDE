@@ -609,6 +609,16 @@ class HCE_RideService : Service
 			return String.Format("%d %.2f %.2f %.2f", t, x.x * 80 * e.scale.x, x.y * 80 * e.scale.x, x.z * 96 * e.scale.y / 1.2);
 		}
 		if(request ~== "end") { e.HCE_RideEnd(intArg != 0); return "1"; }
+		// (the Chief's vehicle orders, HDE-Maps': whether it is one of the player's squad, and a shot from its seat at
+		// its target, sat as it was)
+		if(request ~== "squad") return e.hce_enabled && e.health > 0 && e.HCE_InSquad() && !e.hce_betrayed ? "1" : "0";
+		if(request ~== "fire")
+		{
+			if(e.hce_ride != 1 || !e.target || e.target.health <= 0) return "0";
+			e.HCE_FireShot();
+			if(e.HCE_HasSeat()) e.HCE_RideAnim(e.hce_rideBench .. " idle", true);
+			return "1";
+		}
 		return "";
 	}
 }

@@ -29,6 +29,9 @@ alias hce_reload "netevent hce_squad 10"
 alias hce_stackup "netevent hce_squad 11"
 alias hce_takeposition "netevent hce_squad 12"
 alias hce_fragclear "netevent hce_squad 13"
+alias hce_getin "netevent hce_squad 14"
+alias hce_getout "netevent hce_squad 15"
+alias hce_takevehicle "netevent hce_squad 16"
 addkeysection "Halo CE Squad" hce_squad
 addmenukey "Squad: order wheel (hold)" +hce_wheel
 addmenukey "Squad: open fire" hce_openfire
@@ -41,6 +44,9 @@ addmenukey "Squad: reload" hce_reload
 addmenukey "Squad: take position there" hce_takeposition
 addmenukey "Squad: stack up on that door" hce_stackup
 addmenukey "Squad: frag and clear" hce_fragclear
+addmenukey "Squad: get in my vehicle" hce_getin
+addmenukey "Squad: get out" hce_getout
+addmenukey "Squad: take that vehicle" hce_takevehicle
 
 // the bestiary on a key (Options > Customize Controls > Halo CE Bestiary)
 addkeysection "Halo CE Bestiary" hce_bestiarykeys

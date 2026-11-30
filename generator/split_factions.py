@@ -225,7 +225,8 @@ CHIEF_LINES = {'follow me': 'FollowMe', 'hold fire': 'HoldFire', 'open fire': 'O
                'focus': 'Focus', 'suppress': 'Suppress', 'medic': 'Medic', 'weapon order': 'Weapon', 'weapon': 'Weapon',
                'hold position': 'HoldPosition', 'pressbutton': 'PressButton', 'press button': 'PressButton',
                'regroup': 'Regroup', 'reload command': 'Reload', 'reload': 'Reload', 'stack up': 'StackUp',
-               'take position there': 'TakePosition', 'take position': 'TakePosition', 'frag and clear': 'FragClear'}
+               'take position there': 'TakePosition', 'take position': 'TakePosition', 'frag and clear': 'FragClear',
+               'get in': 'GetIn', 'get out': 'GetOut', 'take vehicle': 'TakeVehicle'}      # (the vehicle orders: HDE-Maps' vehicles)
 # the 'Medic N' takes the Chief uses when he is calling the corpsman for himself (the others name a Marine)
 CHIEF_MEDIC_SELF = {2, 3, 5}
 
@@ -324,6 +325,7 @@ def main():
                                           'alias hce_button "netevent hce_squad 9"\nalias hce_reload "netevent hce_squad 10"\n'
                                           'alias hce_stackup "netevent hce_squad 11"\nalias hce_takeposition "netevent hce_squad 12"\n'
                                           'alias hce_fragclear "netevent hce_squad 13"\n'
+                                          'alias hce_getin "netevent hce_squad 14"\nalias hce_getout "netevent hce_squad 15"\nalias hce_takevehicle "netevent hce_squad 16"\n'
                                           'addkeysection "Halo CE Squad" hce_squad\n'
                                           'addmenukey "Squad: order wheel (hold)" +hce_wheel\n'
                                           'addmenukey "Squad: open fire" hce_openfire\naddmenukey "Squad: hold fire" hce_holdfire\n'
@@ -331,6 +333,7 @@ def main():
                                           'addmenukey "Squad: medic" hce_medic\naddmenukey "Squad: press that button" hce_button\n'
                                           'addmenukey "Squad: reload" hce_reload\naddmenukey "Squad: take position there" hce_takeposition\n'
                                           'addmenukey "Squad: stack up on that door" hce_stackup\naddmenukey "Squad: frag and clear" hce_fragclear\n'
+                                          'addmenukey "Squad: get in my vehicle" hce_getin\naddmenukey "Squad: get out" hce_getout\naddmenukey "Squad: take that vehicle" hce_takevehicle\n'
                                           '\n// the bestiary on a key (Options > Customize Controls > Halo CE Bestiary)\n'
                                           'addkeysection "Halo CE Bestiary" hce_bestiarykeys\n'
                                           'addmenukey "Open the bestiary" hce_bestiary\n')

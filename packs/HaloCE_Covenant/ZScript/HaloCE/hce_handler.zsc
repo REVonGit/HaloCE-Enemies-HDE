@@ -589,7 +589,9 @@ class HCE_SpawnAllHandler : EventHandler
 	//   8 weapon (the nearest one that can use it fetches the gun in the crosshair), 9 press that button (the nearest
 	//   one goes and uses the switch in the crosshair), 10 reload (everyone tops up his magazine), 11 stack up (on
 	//   the door in the crosshair, waiting for the player to go in: HCE_Breach), 12 take position (where the
-	//   crosshair points; a lift: onto its floor), 13 frag and clear (stack up, open the door, a grenade in, then in)
+	//   crosshair points; a lift: onto its floor), 13 frag and clear (stack up, open the door, a grenade in, then in),
+	//   14 get in (the player's vehicle), 15 get out, 16 take vehicle (one drives the one nearby): the vehicles are
+	//   HDE-Maps', which carries these three out (its HDEMP_MarineRides): here, only the Chief's line and the answer
 	// One of the Marines answers, a moment later (HaloDoom_EnemyBase.HCE_AckLater): whoever was given the job, or one
 	// picked at random.
 	// The Master Chief says the order (HCE/Chief/*: the Marines pack's sounds); nothing is printed.
@@ -668,10 +670,11 @@ class HCE_SpawnAllHandler : EventHandler
 	{
 		if(e.Player < 0 || e.Player >= MAXPLAYERS || !playeringame[e.Player] || !players[e.Player].mo) return;
 		let pl = players[e.Player].mo;
-		int o = clamp(e.Args[0], 0, 13);
+		int o = clamp(e.Args[0], 0, 16);
 		static const String line[] = { "HCE/Chief/FollowMe", "HCE/Chief/HoldPosition", "HCE/Chief/Regroup", "HCE/Chief/HoldFire", "HCE/Chief/OpenFire",
 			"HCE/Chief/Focus", "HCE/Chief/Suppress", "HCE/Chief/Medic", "HCE/Chief/Weapon", "HCE/Chief/PressButton",
-			"HCE/Chief/Reload", "HCE/Chief/StackUp", "HCE/Chief/TakePosition", "HCE/Chief/FragClear" };
+			"HCE/Chief/Reload", "HCE/Chief/StackUp", "HCE/Chief/TakePosition", "HCE/Chief/FragClear",
+			"HCE/Chief/GetIn", "HCE/Chief/GetOut", "HCE/Chief/TakeVehicle" };
 		Array<HaloDoom_EnemyBase> squad;
 		let it = ThinkerIterator.Create("HaloDoom_EnemyBase");
 		HaloDoom_EnemyBase m;
@@ -684,6 +687,7 @@ class HCE_SpawnAllHandler : EventHandler
 		bool ownAid = o == 7 && pl.pitch >= 50 && !LookedAtMarine(pl);
 		if(ownAid) pl.A_StartSound("HCE/Chief/MedicSelf", 47, CHANF_DEFAULT, 1.0, ATTN_NONE);
 		else if(line[o].Length() > 0) pl.A_StartSound(line[o], 47, CHANF_DEFAULT, 1.0, ATTN_NONE);
+		if(o >= 14) { if(HCE_SquadWheel.Vehicles()) AckRandom(squad); return; }
 		if(o == 10)
 		{
 			for(int i = 0; i < squad.Size(); i++) squad[i].HCE_ReloadOrder();
@@ -877,7 +881,7 @@ class HCE_SpawnAllHandler : EventHandler
 
 // The Master Chief's order wheel. Hold the "Squad: order wheel" key (+hce_wheel), point the mouse at an order and let
 // go to give it (or click; right-click or Escape puts it away; 1-7 pick one straight off). Every squad order is on
-// it, on two pages of seven (Movement, Combat): the mouse wheel turns the page while it is up, and it opens on the
+// it, on pages of seven (Movement, Combat; Vehicle, with HDE-Maps' vehicles): the mouse wheel turns the page while it is up, and it opens on the
 // page last used. All but follow, hold, regroup and weapon also have keys of their own (Options > Customize Controls >
 // Halo CE Squad). While it is
 // up the mouse moves the pointer, not the view, and the fire button gives the order instead of shooting.
@@ -888,15 +892,19 @@ class HCE_SquadWheel : EventHandler
 	ui int wSel;               // the slice under it, -1: none (the middle)
 	ui int wPage;              // the page showing (kept from one opening to the next)
 	const SLICES = 7;          // orders on a page
-	const PAGES = 2;
+	const PAGES = 3;           // (the third, Vehicle, only where there are vehicles to order them into: PageCount())
 	const REACH = 240.0;       // how far the pointer goes
 	const DEAD = 48.0;         // the middle: nothing picked
 
 	// page by page, clockwise from the top: the squad order (HCE_SpawnAllHandler.SquadOrder) and its name; the pages' names
-	static const int ORDER[] = { 0, 2, 1, 12, 11, 13, 9,          4, 3, 5, 6, 10, 7, 8 };
+	static const int ORDER[] = { 0, 2, 1, 12, 11, 13, 9,          4, 3, 5, 6, 10, 7, 8,          14, 15, 16, -1, -1, -1, -1 };
 	static const String LABEL[] = { "Follow", "Regroup", "Hold", "Take position", "Stack up", "Frag and clear", "Button",
-		"Open fire", "Hold fire", "Focus", "Suppress", "Reload", "Medic", "Weapon" };
-	static const String PAGE[] = { "Movement", "Combat" };
+		"Open fire", "Hold fire", "Focus", "Suppress", "Reload", "Medic", "Weapon",
+		"Get in", "Get out", "Take vehicle", "", "", "", "" };
+	static const String PAGE[] = { "Movement", "Combat", "Vehicle" };
+	// the vehicles the vehicle orders are for: HDE-Maps' (its HDEMP_Vehicle), where it is loaded
+	static clearscope bool Vehicles() { String c = "HDEMP_Vehicle"; return (class<Actor>)(c) != null; }
+	static clearscope int PageCount() { return Vehicles() ? PAGES : PAGES - 1; }
 
 	// the wheel's own (local, ui-side) events from the +hce_wheel key: hce_wheel_open on press, hce_wheel_close on
 	// release (gives whatever is under the pointer), hce_wheel_pick <slice> from the console
@@ -910,10 +918,10 @@ class HCE_SquadWheel : EventHandler
 		else if(e.Name == "hce_wheel_close") { if(wOpen) Give(); }
 		else if(e.Name == "hce_wheel_pick")                       // console / tests: the order's place across the pages
 		{
-			int k = clamp(e.Args[0], 0, SLICES * PAGES - 1);
+			int k = clamp(e.Args[0], 0, SLICES * PageCount() - 1);
 			wOpen = true; wPage = k / SLICES; wSel = k % SLICES; Give();
 		}
-		else if(e.Name == "hce_wheel_page" && wOpen) wPage = (wPage + 1) % PAGES;
+		else if(e.Name == "hce_wheel_page" && wOpen) wPage = (wPage + 1) % PageCount();
 	}
 
 	// the Marine add-on's text font: HaloDoom Evolved's HUD font (HaloFont) where it's loaded, else NewSmallFont.
@@ -930,7 +938,7 @@ class HCE_SquadWheel : EventHandler
 	ui void Give()
 	{
 		wOpen = false;
-		if(wSel >= 0 && wSel < SLICES)
+		if(wSel >= 0 && wSel < SLICES && ORDER[wPage * SLICES + wSel] >= 0)
 		{
 			EventHandler.SendNetworkEvent("hce_squad", ORDER[wPage * SLICES + wSel]);
 		}
@@ -958,8 +966,8 @@ class HCE_SquadWheel : EventHandler
 			if(e.KeyScan == InputEvent.Key_Mouse1) { Give(); return true; }
 			if(e.KeyScan == InputEvent.Key_Mouse2 || e.KeyScan == InputEvent.Key_Escape) { wOpen = false; return true; }
 			// the mouse wheel: the other page
-			if(e.KeyScan == InputEvent.Key_MWheelUp) { wPage = (wPage + PAGES - 1) % PAGES; return true; }
-			if(e.KeyScan == InputEvent.Key_MWheelDown) { wPage = (wPage + 1) % PAGES; return true; }
+			if(e.KeyScan == InputEvent.Key_MWheelUp) { wPage = (wPage + PageCount() - 1) % PageCount(); return true; }
+			if(e.KeyScan == InputEvent.Key_MWheelDown) { wPage = (wPage + 1) % PageCount(); return true; }
 			if(e.KeyScan >= 2 && e.KeyScan < 2 + SLICES) { wSel = e.KeyScan - 2; Give(); return true; }     // the 1-7 keys
 		}
 		return false;
@@ -985,6 +993,7 @@ class HCE_SquadWheel : EventHandler
 		int seg = 6;
 		for(int i = 0; i < SLICES; i++)
 		{
+			if(LABEL[wPage * SLICES + i] == "") continue;      // (a page with fewer orders: no slice there)
 			bool on = i == wSel;
 			double a0 = i * slice - slice / 2 + 2, a1 = i * slice + slice / 2 - 2;    // a small gap between slices
 			for(int k = 0; k < seg; k++)
@@ -1016,9 +1025,9 @@ class HCE_SquadWheel : EventHandler
 			String pn = PAGE[wPage];
 			double ps = 1.2 * sc * fk, pw = f.StringWidth(pn) * ps, ph = f.GetHeight() * ps;
 			Screen.DrawText(f, Font.CR_WHITE, cx - pw / 2, cy - rRing * 0.42 - ph / 2, pn, DTA_ScaleX, ps, DTA_ScaleY, ps, DTA_Alpha, 0.85);
-			for(int k = 0; k < PAGES; k++)
+			for(int k = 0; k < PageCount(); k++)
 			{
-				double dx = cx + (k - (PAGES - 1) / 2.0) * 14 * sc, dy = cy + rRing * 0.42, dr = 3 * sc;
+				double dx = cx + (k - (PageCount() - 1) / 2.0) * 14 * sc, dy = cy + rRing * 0.42, dr = 3 * sc;
 				Screen.Dim(k == wPage ? lit : ring, k == wPage ? 0.9 : 0.4, int(dx - dr), int(dy - dr), int(dr * 2 + 1), int(dr * 2 + 1));
 			}
 			String hint = "Mouse wheel: next page";

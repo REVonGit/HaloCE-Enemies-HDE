@@ -48,6 +48,11 @@ MARINES = os.path.join(HERE, '..', 'packs', 'HaloCE_Marines', 'models', 'hce')
 MARINE_FILES = ['Marine/Marine.iqm', 'MarineArmored/MarineArmored.iqm', 'MarineODST/MarineODST.iqm']
 MARINE_SEATS = [('lf', 'P-riderLF rifle idle%0', 'P-riderLF exit'), ('lm', 'P-riderLM rifle idle', 'P-riderLM exit'),
                 ('rf', 'P-riderRF rifle idle', 'P-riderRF exit'), ('rm', 'P-riderRF rifle idle', 'P-riderRM exit')]      # (RM has no idle of its own in Halo CE: its bench's other seat's)
+# and their seats in the player's vehicles (HDE-Maps' Warthog, Mongoose and Ghost: the Chief's Get in and Take vehicle
+# orders): Halo CE's Warthog driver's, gunner's and passenger's idles, and the Ghost driver's, sat on the seat's marker
+#     w-driver idle, w-gunner idle, w-passenger idle, g-driver idle
+MARINE_VEHICLE_SEATS = [('w-driver idle', 'W-driver unarmed idle'), ('w-gunner idle', 'W-gunner fixed idle'),
+                        ('w-passenger idle', 'W-passenger rifle idle'), ('g-driver idle', 'G-driver unarmed idle')]
 
 
 def marines(mapfile):
@@ -61,6 +66,8 @@ def marines(mapfile):
         new['p-rider%s idle' % s] = A[idle]; new['p-rider%s exit' % s] = A[ex]
         end = np.array(A[ex].frames[-1][0][0]) - np.array(A[idle].frames[0][0][0])
         print('marine p-rider' + s, 'idle', A[idle].nframes, 'frames; exit', A[ex].nframes, 'frames; the pelvis: idle', np.round(A[idle].frames[0][0][0], 3), 'ends', np.round(end, 3), 'from it')
+    for n, a in MARINE_VEHICLE_SEATS:
+        new[n] = A[a]; print('marine', n, A[a].nframes, 'frames; the pelvis', np.round(A[a].frames[0][0][0], 3))
     for f in MARINE_FILES:
         p = os.path.join(MARINES, f)
         if not os.path.exists(p): print('  (no', f + ')'); continue

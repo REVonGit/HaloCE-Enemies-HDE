@@ -6071,7 +6071,12 @@ class HaloDoom_EnemyBase : Actor abstract
 	bool hce_runFace;                     // (a run to a vehicle's seat: faces the way it runs, HCE_RideService "run")
 	bool HCE_DodgeVehicle(double esc, bool dive)
 	{
-		if(health <= 0 || hce_ride || bHCE_Flying || hce_animLock > 0 || hce_diveTics > 0) return false;
+		if(health <= 0 || hce_ride || bHCE_Flying || hce_diveTics > 0) return false;
+		if(hce_climbTics > 0 || hce_leapState > 0 || hce_jumpState > 0 || hce_spinTics > 0 || hce_peekTics > 0) return false;     // (a climb, a leap, a jump: seen through)
+		// (whatever it was doing, a reload, a throw, a burst, it breaks off: held in it, it stood there and was run down,
+		// a Marine driver's vehicle most of all, the user's "marines should also run or dive out of the way for allied
+		// npc drivers")
+		if(hce_animLock > 0) { hce_animLock = 0; hce_pendingGrenade = 0; hce_pendingMelee = 0; HCE_StopFireLoop(); }
 		if(dive && level.maptime >= hce_vehDodgeUntil && pos.z <= floorz + 2)
 		{
 			double rel = DeltaAngle(angle, esc);

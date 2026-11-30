@@ -595,6 +595,7 @@ class HCE_RadarBlip : Actor
 //   GetString("end", "", fall)  on its own again; fall 1: let go in the air, airborne till it lands
 //   GetString("dodge", heading, dive)  out of the way of a vehicle bearing down: runs off along heading, or dives
 //                         that way (dive 1, its dive animation); "1" if it went
+//   GetString("run", heading)   on its way to a vehicle's seat: runs on along heading; "1" if it went
 // ---------------------------------------------------------------------------
 class HCE_RideService : Service
 {
@@ -623,6 +624,8 @@ class HCE_RideService : Service
 		}
 		// (out of the way of one of HDE-Maps' vehicles bearing down on it: stringArg the heading to go, intArg 1 to dive)
 		if(request ~== "dodge") return e.HCE_DodgeVehicle(stringArg.ToDouble(), intArg != 0) ? "1" : "0";
+		// (on its way to a vehicle's seat: runs on along heading, as its own legs take it, not shoved there by HDE-Maps)
+		if(request ~== "run") { if(!e.HCE_DodgeVehicle(stringArg.ToDouble(), false)) return "0"; e.hce_runFace = true; e.hce_nadeRunTics = min(e.hce_nadeRunTics, 6); return "1"; }
 		if(request ~== "squad") return e.hce_enabled && e.health > 0 && e.HCE_InSquad() && !e.hce_betrayed ? "1" : "0";
 		if(request ~== "fire")
 		{

@@ -6068,6 +6068,7 @@ class HaloDoom_EnemyBase : Actor abstract
 	// out of the way of a vehicle bearing down (HDE-Maps', HCE_RideService "dodge"): a dive aside with its dive
 	// animation when it is close, a run aside before that (the grenade dodge's sprint)
 	int hce_vehDodgeUntil;
+	bool hce_runFace;                     // (a run to a vehicle's seat: faces the way it runs, HCE_RideService "run")
 	bool HCE_DodgeVehicle(double esc, bool dive)
 	{
 		if(health <= 0 || hce_ride || bHCE_Flying || hce_animLock > 0 || hce_diveTics > 0) return false;
@@ -6096,7 +6097,9 @@ class HaloDoom_EnemyBase : Actor abstract
 	{
 		hce_nadeRunTics--;
 		HCE_Move(HCE_PickHeading(hce_nadeRunAngle, target ? AngleTo(target) : hce_nadeRunAngle + 180), hce_runSpeed * 1.25);
-		if(target) HCE_FaceTarget(); else A_SetAngle(hce_moveAngle, SPF_INTERPOLATE);
+		// (on its way to a vehicle's seat it looks where it runs: facing its target it backed toward the vehicle)
+		if(target && !hce_runFace) HCE_FaceTarget(); else A_SetAngle(hce_moveAngle, SPF_INTERPOLATE);
+		if(hce_nadeRunTics <= 0) hce_runFace = false;
 		HCE_PickMoveAnim();
 	}
 

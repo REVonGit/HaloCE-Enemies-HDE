@@ -593,6 +593,8 @@ class HCE_RadarBlip : Actor
 //                         its seat as it faces (forward, left, up: map units, at its own size); "0 0 0 0": it has no
 //                         seat of its own and is to be let go at once
 //   GetString("end", "", fall)  on its own again; fall 1: let go in the air, airborne till it lands
+//   GetString("dodge", heading, dive)  out of the way of a vehicle bearing down: runs off along heading, or dives
+//                         that way (dive 1, its dive animation); "1" if it went
 // ---------------------------------------------------------------------------
 class HCE_RideService : Service
 {
@@ -619,6 +621,8 @@ class HCE_RideService : Service
 			Array<String> xy; stringArg.Split(xy, " "); if(xy.Size() < 2 || e.hce_squadOrder != e.HCE_ORDER_HOLD) return "0";
 			e.HCE_HoldSpot((xy[0].ToDouble(), xy[1].ToDouble()), e.hce_holdFace); return "1";
 		}
+		// (out of the way of one of HDE-Maps' vehicles bearing down on it: stringArg the heading to go, intArg 1 to dive)
+		if(request ~== "dodge") return e.HCE_DodgeVehicle(stringArg.ToDouble(), intArg != 0) ? "1" : "0";
 		if(request ~== "squad") return e.hce_enabled && e.health > 0 && e.HCE_InSquad() && !e.hce_betrayed ? "1" : "0";
 		if(request ~== "fire")
 		{

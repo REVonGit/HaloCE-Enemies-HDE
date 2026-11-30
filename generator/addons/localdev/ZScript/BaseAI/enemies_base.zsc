@@ -6061,6 +6061,31 @@ class HaloDoom_EnemyBase : Actor abstract
 		return true;
 	}
 
+	// out of the way of a vehicle bearing down (HDE-Maps', HCE_RideService "dodge"): a dive aside with its dive
+	// animation when it is close, a run aside before that (the grenade dodge's sprint)
+	int hce_vehDodgeUntil;
+	bool HCE_DodgeVehicle(double esc, bool dive)
+	{
+		if(health <= 0 || hce_ride || bHCE_Flying || hce_animLock > 0 || hce_diveTics > 0) return false;
+		if(dive && level.maptime >= hce_vehDodgeUntil && pos.z <= floorz + 2)
+		{
+			double rel = DeltaAngle(angle, esc);
+			int k = rel > 0 ? (HCE_HasAnim(HCE_A_DIVE_L) ? HCE_A_DIVE_L : HCE_A_EVADE_L) : (HCE_HasAnim(HCE_A_DIVE_R) ? HCE_A_DIVE_R : HCE_A_EVADE_R);
+			if(abs(rel) <= 40 && HCE_HasAnim(HCE_A_DIVE_F)) k = HCE_A_DIVE_F;
+			if(HCE_HasAnim(k))
+			{
+				HCE_StopFireLoop(); hce_shotsLeft = 0; hce_burstTics = 0;
+				HCE_PlayLocked(k, 0.8);
+				hce_diveAngle = esc; hce_diveTics = min(20, hce_animLock); hce_diveBoost = 1.6;
+				hce_nadeRunAngle = esc; hce_nadeRunTics = 10;
+				hce_vehDodgeUntil = level.maptime + 35 * 2;
+				return true;
+			}
+		}
+		hce_nadeRunAngle = esc; hce_nadeRunTics = max(hce_nadeRunTics, 12);
+		return true;
+	}
+
 	// One tic of the post-dodge sprint: runs at 1.25x run speed along the clearest heading near hce_nadeRunAngle, facing
 	// the target, with the move animation.
 	void HCE_NadeRunTick()

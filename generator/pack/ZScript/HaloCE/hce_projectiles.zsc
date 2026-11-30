@@ -424,3 +424,25 @@ class HCE_ChargedPlasma : HaloChargedPlasma_Proj
 		HaloProjectile.BaseDamage 70;
 	}
 }
+
+// the Binary Rifle's beam for an enemy (HaloDoom_EnemyBase.HCE_MPShot: HDE Maps' Sentinels fire a Spartan's own): HDE's
+// own, but it doesn't turn to where its shooter looks (a player's crosshair) as it starts: it keeps the line it was
+// fired on
+class HCE_MPBinaryBeam : LSR_BinaryRifle
+{
+	override void BeamTick()
+	{
+		alpha -= fadeAmt;
+		A_SetScale(Scale.X * 0.87, Scale.Y);
+		if(alpha <= 0.1 || Scale.X <= 0.05) Destroy();
+	}
+}
+class HCE_MPBinaryCore : LSR_BinaryRifleCore
+{
+	override void BeamTick()
+	{
+		alpha -= fadeAmt;
+		A_SetScale(Scale.X * 0.87, Scale.Y);
+		if(alpha <= 0.1 || Scale.X <= 0.05) Destroy();
+	}
+}

@@ -5197,26 +5197,55 @@ class HaloDoom_EnemyBase : Actor abstract
 		HCE_ScaleProjectile(shot, m);
 		return HCE_MPShot(shot);
 	}
-	// The multiplayer's own plasma (HDE Maps, "Halo Doom Multiplayer": the user's "the halo npcs should use the same
-	// projectiles as the multiplayer"). Its plasma rifle, plasma pistol, Pulse Carbine and charged bolts are its own
-	// (HDEMP_RifleBolt and the rest, in place of HDE's); an enemy's bolt, a subclass of HDE's, is swapped for the one
-	// a Spartan's gun fires there, with the enemy's own damage (scaled already), speed, shooter and homing target.
-	// Found by name: without that pack the bolt is as it was
+	// The multiplayer's own shots (HDE Maps, "Halo Doom Multiplayer": the user's "the halo npcs should use the same
+	// projectiles as the multiplayer"). Found by name: without that pack every shot is as it was. With it, as it is fired:
+	//   - its plasma rifle, plasma pistol, Pulse Carbine and charged bolts (HDEMP_RifleBolt and the rest, in place of HDE's)
+	//     for an enemy's (subclasses of HDE's), keeping the enemy's own damage (scaled already), speed, shooter and homing;
+	//   - its Plasma Caster's sticky shot (HDEMP_PlasmaCasterProj), its blast scaled there as the enemy's was;
+	//   - the Sentinels' Forerunner guns as a Spartan's fire them: the Light Rifle's and the Binary Rifle's beams (HDE's
+	//     own, LSR_LightRifle, LSR_BinaryRifle, each with its white core, along the line the bolt was fired on, its hit
+	//     the enemy's damage), the Scattershot's slugs (the pack's HDEMP_ScatterPurple). The Suppressor, the Enforcers'
+	//     needles, the Compilers' bolts and the mortar have no gun of their own there and stay as they are.
+	//   (the needles' and the Spiker's spikes' speed: the pack's own, HDEMP_Balance.Spawned)
+	static bool HCE_MPLoaded() { static const Name MPB[] = { 'HDEMP_RifleBolt' }; return (class<Actor>)(MPB[0]) != null; }
 	static Actor HCE_MPShot(Actor shot)
 	{
-		let hp = HaloProjectile(shot); if(!hp) return shot;
-		static const Name HDE[] = { 'HaloPulseCarbine_Proj', 'HaloChargedPlasma_Proj', 'HaloPlasmaRifle_Proj', 'HaloPlasma_Proj' };
-		static const Name MP[] = { 'HDEMP_CarbineBolt', 'HDEMP_ChargedBolt', 'HDEMP_RifleBolt', 'HDEMP_PistolBolt' };
+		if(!shot || !HCE_MPLoaded()) return shot;
+		double dmg = 0, edmg = 0;
+		let hp = HaloProjectile(shot); let sp = HaloSlowProjectile(shot);
+		if(hp) { dmg = hp.truedamage; edmg = hp.explode_dmg; } else if(sp) { dmg = sp.truedamage; edmg = sp.explode_dmg; }
+		// (the beams: the Light Rifle's and the Binary Rifle's)
+		if(shot is "HCE_LightRifleBolt" || shot is "HCE_BinaryRifleBolt")
+		{
+			Actor by = shot.target; if(!by) return shot;
+			bool lr = shot is "HCE_LightRifleBolt";
+			vector3 dir = shot.vel.Length() > 0 ? shot.vel.Unit() : (AngleToVector(shot.angle), 0);
+			vector3 at = shot.pos + dir * 8192;
+			vector3 o = level.Vec3Diff(by.pos + (0, 0, by.height * 0.5), shot.pos);      // (from where the bolt left the gun)
+			double fw = max(by.radius, o.xy dot AngleToVector(by.angle));
+			for(int k = 0; k < 2; k++)
+			{
+				let b = LSR_BinaryRifle(LaserBeam.Create(by, fw, 0, o.z, type: lr ? (k ? "LSR_LightRifleCore" : "LSR_LightRifle") : (k ? "HCE_MPBinaryCore" : "HCE_MPBinaryBeam")));
+				if(!b) continue;
+				b.hitDmg = dmg; b.StartTracking(at); b.setEnabled(true);
+			}
+			shot.Destroy();
+			return null;
+		}
+		static const Name HDE[] = { 'HaloPulseCarbine_Proj', 'HaloChargedPlasma_Proj', 'HaloPlasmaRifle_Proj', 'HaloPlasma_Proj', 'PlasmaCasterProj', 'HCE_ScattershotBolt' };
+		static const Name MP[] = { 'HDEMP_CarbineBolt', 'HDEMP_ChargedBolt', 'HDEMP_RifleBolt', 'HDEMP_PistolBolt', 'HDEMP_PlasmaCasterProj', 'HDEMP_ScatterPurple' };
 		for(int k = 0; k < HDE.Size(); k++)
 		{
 			class<Actor> base = (class<Actor>)(HDE[k]);
 			if(!base || !(shot is base)) continue;
 			class<Actor> mp = (class<Actor>)(MP[k]);
 			if(!mp || shot is mp) return shot;
-			let b = HaloProjectile(Actor.Spawn(mp, shot.pos, NO_REPLACE));
+			let b = Actor.Spawn(mp, shot.pos, NO_REPLACE);
 			if(!b) return shot;
-			b.target = shot.target; b.tracer = shot.tracer; b.angle = shot.angle; b.pitch = shot.pitch; b.vel = shot.vel;
-			b.truedamage = hp.truedamage; b.explode_dmg = hp.explode_dmg; b.DamageMultiply = shot.DamageMultiply;
+			b.target = shot.target; b.tracer = shot.tracer; b.angle = shot.angle; b.pitch = shot.pitch; b.vel = shot.vel; b.DamageMultiply = shot.DamageMultiply;
+			let bh = HaloProjectile(b); let bs = HaloSlowProjectile(b);
+			if(bh && (hp || sp)) { bh.truedamage = dmg; bh.explode_dmg = edmg; }
+			if(bs && (hp || sp)) { bs.truedamage = dmg; bs.explode_dmg = edmg; }
 			shot.Destroy();
 			return b;
 		}

@@ -1934,6 +1934,15 @@ class HaloDoom_EnemyBase : Actor abstract
 			if(level.maptime - hce_lastSeen > 35 * 20 && !HCE_Hunting()) target = null;
 			return;
 		}
+		// (Doom's chase going nowhere a second (boxed in, nothing on the graph near): a step round it the way it would
+		// go, else a look for a view; it stood in place in its alert pose the rest of the fight)
+		if(hce_inPlaceTics > 35) { hce_inPlaceTics = 0; hce_chaseOffUntil = level.maptime + 35 * 2; }
+		if(level.maptime < hce_chaseOffUntil)
+		{
+			if(HCE_Move(HCE_PickHeading(toward, toward), hce_runSpeed)) { A_SetAngle(angle + clamp(DeltaAngle(angle, hce_moveAngle), -hce_turnRate, hce_turnRate), SPF_INTERPOLATE); HCE_PickMoveAnim(); }
+			else HCE_Hold();
+			return;
+		}
 		double sp = speed;
 		speed = max(1, hce_runSpeed);
 		vector2 was = pos.xy;
@@ -2036,6 +2045,7 @@ class HaloDoom_EnemyBase : Actor abstract
 	// every squad that heard the fight converged at once, three encounters' worth of enemies in one room.
 	// ------------------------------------------------------------------
 	bool hce_pursuing;
+	int hce_chaseOffUntil;              // (Doom's chase boxed in: its own steps round till then)
 	int  hce_pursueCheck;
 
 	// Pursuit cap: true if this unit may chase an unseen target. Once a second it counts same-team pursuers of the
@@ -2050,6 +2060,9 @@ class HaloDoom_EnemyBase : Actor abstract
 	bool HCE_MayPursue()
 	{
 		if(hce_pursuing) return true;
+		// (hunting, far off: on its way regardless; held back by the cap at the far end of the map, it stood there out of
+		// the fight for good, hunting never giving the player up)
+		if(HCE_Hunting() && Distance2D(target) > 1536) return true;
 		if(level.maptime < hce_pursueCheck) return false;
 		hce_pursueCheck = level.maptime + 35;
 		int cap = int(HCE_CVarF('hce_maxpursuers', 4));

@@ -1388,7 +1388,7 @@ class HCE_Formation : Thinker
 		int k = roster.Find(m);
 		if(k == roster.Size()) { roster.Push(m); k = roster.Size() - 1; }
 		Actor foe = m.target;
-		if(drill == 0 || !foe) { Spot(m, spotTmp, faceTmp); aPos = spotTmp; aR = 64; aRush = false; return; }
+		if(drill == 0 || !foe) { Spot(m, spotTmp, faceTmp); aPos = InReach(m, foe, spotTmp); aR = 64; aRush = false; return; }
 		int team = k % 2;
 		bool moving = bounding == team;
 		double away = foe.AngleTo(leader);
@@ -1413,7 +1413,19 @@ class HCE_Formation : Thinker
 			else { aPos = m.hce_postOn ? m.hce_post : m.pos.xy; aR = 64; aRush = false; }
 			return;
 		}
-		Spot(m, spotTmp, faceTmp); aPos = spotTmp; aR = 128; aRush = moving;
+		Spot(m, spotTmp, faceTmp); aPos = InReach(m, foe, spotTmp); aR = 128; aRush = moving;
+	}
+	// a short gun's (a shotgun's) post within its reach of the foe: posted by his slot, out of it, he stood there the
+	// whole fight without a shot. Toward the foe till in reach, no further than 512 from the player
+	vector2 InReach(HaloDoom_EnemyBase m, Actor foe, vector2 p)
+	{
+		if(!foe || foe.health <= 0 || m.hce_maxRange <= 0) return p;
+		double reach = m.hce_maxRange * 0.8;
+		vector2 dv = foe.pos.xy - p; double d = dv.Length();
+		if(d <= reach) return p;
+		vector2 q = p + dv / d * (d - reach), off = q - leader.pos.xy;
+		if(off.Length() > 512) q = leader.pos.xy + off.Unit() * 512;
+		return q;
 	}
 
 	// distance from p to the segment ab

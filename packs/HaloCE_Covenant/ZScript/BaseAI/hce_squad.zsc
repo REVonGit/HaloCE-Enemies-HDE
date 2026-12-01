@@ -1552,7 +1552,29 @@ class HCE_Formation : Thinker
 	// A member's slot and facing: in file, k+1 gaps back along the leader's path; in the wedge, alternating left / right
 	// arms (4 a side) then down the middle, the last man facing rear; a big squad's overflow stands in arcs behind the
 	// wedge. A slot inside a wall falls back onto the leader's path. Spacing: INTERVAL, FILE_GAP, ARM above.
+	// the player in a vehicle (HDE-Maps' HDEMP_Riding, by name: this pack doesn't hold it): his squad's slots are
+	// round the vehicle, not round him in it, so far out from him. Round him, they stood packed about the vehicle and
+	// in its way, and its driver ran them down or ground to a halt in them (the user's "crashing into groups of
+	// marines that don't try to get out of the way")
+	const RIDE_CLEAR = 224.0;
+	double RideClear()
+	{
+		if(!leader) return 0;
+		Name rn = 'HDEMP_Riding'; class<Inventory> c = rn;      // (by name at run time: the Standalone and other mods don't have it)
+		return c && leader.FindInventory(c) ? RIDE_CLEAR : 0;
+	}
 	void Spot(HaloDoom_EnemyBase m, out vector2 spot, out double face)
+	{
+		SpotAt(m, spot, face);
+		double clr = RideClear();
+		if(clr <= 0) return;
+		spot -= lead * 10;      // (not where he'll be shortly: that's in his vehicle's way)
+		vector2 d = spot - leader.pos.xy; double l = d.Length();
+		vector2 u = l > 1 ? d / l : -Actor.AngleToVector(heading, 1);
+		vector2 o = leader.pos.xy + u * (l + clr);
+		if(Open(o)) spot = o; else spot = TrailPoint(l + clr);
+	}
+	void SpotAt(HaloDoom_EnemyBase m, out vector2 spot, out double face)
 	{
 		int k = roster.Find(m);
 		if(k == roster.Size()) { roster.Push(m); k = roster.Size() - 1; }

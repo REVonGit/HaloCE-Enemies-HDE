@@ -8147,6 +8147,7 @@ class HaloDoom_EnemyBase : Actor abstract
 		if(!hce_ride) { hce_rideSolid = bSOLID; hce_rideShoot = bSHOOTABLE; hce_rideGrav = bNOGRAVITY; }
 		hce_ride = 1; bSOLID = false; bSHOOTABLE = false; bNOGRAVITY = true; vel = (0, 0, 0);
 		target = null; lastheard = null; hce_shotsLeft = 0; HCE_StopFireLoop();
+		hce_nadeRunTics = 0; hce_runFace = false; hce_diveTics = 0; hce_pendingGrenade = 0; hce_pendingMelee = 0;     // (a run to its seat or a dodge left over: on getting out, it ran off along it)
 		if(HCE_HasSeat()) HCE_RideAnim(hce_rideBench != "" ? hce_rideBench .. " idle" : "cd-passenger idle", true);
 		else HCE_Play(HCE_A_IDLE, true, true, 4, true);
 	}

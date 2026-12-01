@@ -3299,6 +3299,7 @@ class HaloDoom_EnemyBase : Actor abstract
 		if(bf && (bf.vel.xy.Length() > 0.5 || (bfe && bfe.hce_moveSpeed > 0.5 && bfe.hce_waitTics <= 0)))
 		{
 			hce_moveSpeed = spd * 0.6;
+			hce_waitedTics++;      // (counted: two walking into each other each thought the other was walking on, and both stood forever)
 			HCE_Brake();
 			return false;
 		}

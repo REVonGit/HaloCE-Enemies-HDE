@@ -1152,7 +1152,7 @@ mixin class HCE_SquadCode
 		{
 			moveA = atan2(dv.y, dv.x);
 			spd = l > 96 || hce_breach ? hce_runSpeed : hce_walkSpeed;
-			fire = !hce_postRush && hce_canSee && l < 160;
+			fire = !hce_postRush && hce_canSee;      // (on the way at any distance: a long run to a post with the enemy in view held its fire the whole way)
 			if(hce_ffStepTics > 0) { hce_ffStepTics--; moveA = hce_ffStepAng; spd = hce_runSpeed * 0.7; }
 			HCE_Move(HCE_PickHeading(moveA, toT), spd);
 			if(fire) HCE_UpdateFiring(d);

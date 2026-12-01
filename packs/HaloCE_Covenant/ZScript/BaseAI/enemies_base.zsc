@@ -6106,7 +6106,7 @@ class HaloDoom_EnemyBase : Actor abstract
 				return true;
 			}
 		}
-		hce_nadeRunAngle = esc; hce_nadeRunTics = max(hce_nadeRunTics, 12);
+		hce_nadeRunAngle = esc; hce_nadeRunTics = max(hce_nadeRunTics, 20);      // (well clear: the user's "a substantially wider berth")
 		return true;
 	}
 

@@ -593,6 +593,7 @@ class HCE_RadarBlip : Actor
 //                         its seat as it faces (forward, left, up: map units, at its own size); "0 0 0 0": it has no
 //                         seat of its own and is to be let go at once
 //   GetString("end", "", fall)  on its own again; fall 1: let go in the air, airborne till it lands
+//   GetString("gun", "", show)  its gun in its hand (1) or not (0): a driver's or gunner's seat has its hands
 //   GetString("dodge", heading, dive)  out of the way of a vehicle bearing down: runs off along heading, or dives
 //                         that way (dive 1, its dive animation); "1" if it went
 //   GetString("run", heading)   on its way to a vehicle's seat: runs on along heading; "1" if it went
@@ -612,6 +613,9 @@ class HCE_RideService : Service
 			return String.Format("%d %.2f %.2f %.2f", t, x.x * 80 * e.scale.x, x.y * 80 * e.scale.x, x.z * 96 * e.scale.y / 1.2);
 		}
 		if(request ~== "end") { e.HCE_RideEnd(intArg != 0); return "1"; }
+		// (its gun in its hand or not: a seat whose hands are the vehicle's, a driver's at the wheel or a gunner's on the
+		// grips, has none; HDE-Maps hides it when one sits there and gives it back as it gets out)
+		if(request ~== "gun") { e.HCE_ShowGun(intArg != 0); if(intArg && e.hce_hasLoadout) e.HCE_LoadoutVisual(e.hce_loadout); e.HCE_ResumeAnim(); return "1"; }
 		// (the Chief's vehicle orders, HDE-Maps': whether it is one of the player's squad, and a shot from its seat at
 		// its target, back in its seat's animation after)
 		// (its squad order and the place it holds: a Marine at the wheel of one of HDE-Maps' vehicles drives there)

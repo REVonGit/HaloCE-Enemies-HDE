@@ -11881,6 +11881,11 @@ class HCE_GeistBase : HaloDoom_EnemyBase abstract
 		if(hce_shellActor) hce_shellActor.SetAnimation(n, -1, hce_applyFrame, -1, -1, blend, loop ? SAF_LOOP : 0);   // the shield flare moves with it
 		if(hce_holoActor) hce_holoActor.SetAnimation(n, -1, hce_applyFrame, -1, -1, blend, loop ? SAF_LOOP : 0);   // and a hologram companion
 	}
+	// no death in the games but an explosion and debris (HCE_MachineBurst), its hull's pieces from its own model
+	override int HCE_MachineSize() { return 1; }
+	override String HCE_ModelPath() { return "models/hce/Geist"; }
+	override Name HCE_ModelFile() { return 'Geist.iqm'; }
+	override bool HCE_MachineFalls() { return false; }
 	override void HCE_ResumeAnim()
 	{
 		if(hce_curAnim == 'None') return;

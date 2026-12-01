@@ -6509,7 +6509,11 @@ class HaloDoom_EnemyBase : Actor abstract
 		{ let tr = HCE_MissileTracker.Get(); if(tr && hce_enabled) tr.AddDeath(pos.xy, hce_team); }   // the danger zones
 		HCE_UnitEngineSound(false);
 		if(hce_unitDeath.Length()) A_StartSound(hce_unitDeath, CHAN_AUTO, CHANF_OVERLAP, 1.0);
-		if(HCE_MachineSize() > 0) { HCE_MachineBurst(false); hce_machineWreck = 1; }    // a Sentinel: knocked out of the air
+		if(HCE_MachineSize() > 0)
+		{
+			if(HCE_MachineFalls()) { HCE_MachineBurst(false); hce_machineWreck = 1; }    // a Sentinel: knocked out of the air
+			else HCE_MachineBurst(true);                                                 // (a Geist: blown apart there and then)
+		}
 		hce_burnDying = false; hce_bleedOut = 0;
 		if(hce_climbTics > 0) HCE_EndClimb(false);
 		hce_cvState = 0;
@@ -8032,6 +8036,7 @@ class HaloDoom_EnemyBase : Actor abstract
 	// (its own model, small, tumbling: HCE_LimbGib), and the wreck is gone. To change it, edit HCE_MachineBurst.
 	int hce_machineWreck;                  // a downed machine's tics since the kill, until it blows apart (0: none)
 	virtual int HCE_MachineSize() { return 0; }
+	virtual bool HCE_MachineFalls() { return true; }    // false: blown apart on the killing hit, no fall first
 	virtual Sound HCE_MachineDebrisSound() { return "HCE/Sentinel/Chips"; }
 	void HCE_MachineBurst(bool wreck)
 	{
@@ -8064,9 +8069,12 @@ class HaloDoom_EnemyBase : Actor abstract
 				let g = HCE_LimbGib(Spawn("HCE_LimbGib", at, ALLOW_REPLACE));
 				if(!g) continue;
 				g.hce_def = GetClassName(); g.hce_path = HCE_ModelPath(); g.hce_model = HCE_ModelFile(); g.hce_tex = 'None';
-				g.hce_hideAllBut = 1;                       // its hull (surface 0): a shard of it
+				// its hull (surface 0): a shard of it; one blown apart on the kill (a Geist) in pieces of a size to see,
+				// each one of its surfaces
+				bool big = !HCE_MachineFalls();
+				g.hce_hideAllBut = big ? k % 2 + 1 : 1;
 				g.hce_rest = 3; g.master = self;
-				g.A_SetScale(frandom(0.06, 0.14));
+				g.A_SetScale(big ? frandom(0.25, 0.45) : frandom(0.06, 0.14));
 				double a = frandom(0, 360), p = frandom(-75, -15);
 				g.vel = (cos(a) * cos(p), sin(a) * cos(p), -sin(p)) * frandom(6, 13);
 				g.HCE_Launch(a, p);

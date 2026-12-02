@@ -64,6 +64,11 @@ class HCE_HaloGoreHandler : EventHandler
 	// have passed) its pool and a ring splat, after which it is dropped from the list
 	override void WorldTick()
 	{
+		if(!HCE_Prof.On()) { HCE_WorldTickBody(); return; }
+		double t0 = MSTimeF(); HCE_WorldTickBody(); HCE_Prof.Report(GetClassName() .. " WorldTick", t0);
+	}
+	void HCE_WorldTickBody()
+	{
 		for(int i = 0; i < unbled.Size(); i++)
 			if(unbled[i]) unbled[i].bNOBLOOD = unbled[i].default.bNOBLOOD;
 		unbled.Clear();

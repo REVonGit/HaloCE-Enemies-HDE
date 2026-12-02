@@ -147,8 +147,22 @@ class HaloDoom_EnemyBase : Actor abstract
 	// Per-tic housekeeping that runs in every state: applies a pending HCEVARS variant and weapon preset, hides blood
 	// while shields are up, pins leatherneck spawns to their anchor, ticks stuck grenades and shoves, spawns the friendly
 	// radar blip, and (HCE off) applies HDE's moveFriction. The radar blip is checked every 16 tics (level.maptime & 15).
+	// (HDE-Maps' performance log, hdemp_perfhud 2: a body whose tic takes over 6 ms is written to it, with what it was
+	// about, so a hitch in the log names its cause. The setting is looked up once in 64 tics)
+	int hce_perfMode;
 	override void Tick()
 	{
+		if(!((level.maptime + hce_perfSeed) & 63)) { let cv = CVar.FindCVar("hdemp_perfhud"); hce_perfMode = cv ? cv.GetInt() : 0; }
+		if(hce_perfMode < 2) { HCE_TickBody(); return; }
+		double t0 = MSTimeF(); int st = hce_perfStage; hce_perfStage = 0;
+		HCE_TickBody();
+		double dt = MSTimeF() - t0;
+		if(dt > 6) Console.Printf("HCE SLOW %s %.1f ms%s%s%s stage %d order %d%s", GetClassName(), dt, bFRIENDLY ? " friendly" : "", target ? " target" : "", hce_ride ? " riding" : "", hce_perfStage, hce_squadOrder, health <= 0 ? " dead" : "");
+	}
+	int hce_perfSeed, hce_perfStage;
+	void HCE_TickBody()
+	{
+		if(hce_planAt && level.maptime >= hce_planAt) { hce_planAt = 0; if(health > 0 && hce_squadOrder == HCE_ORDER_HOLD) { hce_pathX.Clear(); hce_pathY.Clear(); HCE_PlanPath(pos.xy, hce_holdPos.xy); } }      // (HCE_HoldSpot's turn)
 		super.Tick();
 		if(hce_derezSlot > 0 && !isFrozen()) { HCE_DerezTick(); if(bDestroyed) return; }
 		// the shield flare (a Jackal's: its shield field) keeps up with the body: placed, turned and sized as the body is now,
@@ -7800,7 +7814,9 @@ class HaloDoom_EnemyBase : Actor abstract
 
 	// a gun to carry: one of its loadouts, or its own gun back (the one its class is built around -- for Johnson
 	// the Stanchion, which no one else takes)
-	bool HCE_CanCarry(Name w) { return w != 'None' && (!hce_offArmLost || HCE_OneHandedGun(w)) && (HCE_LoadoutIndex(w) >= 0 || (hce_hasLoadout && w == default.hce_dropWeapon)); }
+	// (a Marine takes up no auto-cannon, the GPMG, off the ground either: only one placed with it has it)
+	bool HCE_CanCarry(Name w) { return w != 'None' && (!hce_offArmLost || HCE_OneHandedGun(w)) && (HCE_LoadoutIndex(w) >= 0 || (hce_hasLoadout && w == default.hce_dropWeapon)) && (w != 'Halo_GPMG' || w == default.hce_dropWeapon || !HCE_IsMarineClass()); }
+	bool HCE_IsMarineClass() { String cn = GetClassName(); return cn.IndexOf("HCE_Marine") == 0; }
 
 	virtual void HCE_OwnGunBack() {}       // pack classes with a second gun of their own reset it (Johnson's Magnum, Stacker's SMG)
 
@@ -8891,6 +8907,11 @@ class HCE_MissileTracker : EventHandler
 	// second it drops dead missiles from the list (grenades stay until they go off).
 	override void WorldTick()
 	{
+		if(!HCE_Prof.On()) { HCE_WorldTickBody(); return; }
+		double t0 = MSTimeF(); HCE_WorldTickBody(); HCE_Prof.Report(GetClassName() .. " WorldTick", t0);
+	}
+	void HCE_WorldTickBody()
+	{
 		for(int i = 0; i < MAXPLAYERS; i++)
 		{
 			if(!playeringame[i] || !players[i].mo) { havePos[i] = false; continue; }
@@ -9763,5 +9784,18 @@ class HCE_Hulls : Thinker
 			if(d > best) { best = d; way = dy <= dx ? (-hs[i], hc[i]) * (y >= 0 ? 1 : -1) : (hc[i], hs[i]) * (x >= 0 ? 1 : -1); }
 		}
 		return best, way;
+	}
+}
+
+// HDE-Maps' performance log (hdemp_perfhud 2, its options' Start performance log): what of this pack took long in a tic
+// is written to it by name, "HCE SLOW ...", so a hitch the log shows as "other mods" or as thinkers names its cause.
+// Nothing is timed with the log off.
+class HCE_Prof
+{
+	clearscope static bool On() { let cv = CVar.FindCVar("hdemp_perfhud"); return cv && cv.GetInt() >= 2; }
+	static void Report(String what, double t0, double over = 4)
+	{
+		double dt = MSTimeF() - t0;
+		if(dt > over) Console.Printf("HCE SLOW %s %.1f ms", what, dt);
 	}
 }

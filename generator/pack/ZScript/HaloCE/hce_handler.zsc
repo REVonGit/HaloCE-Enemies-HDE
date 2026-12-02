@@ -540,6 +540,11 @@ class HCE_ReplaceHandler : EventHandler
 	// without counting as a kill
 	override void WorldTick()
 	{
+		if(!HCE_Prof.On()) { HCE_WorldTickBody(); return; }
+		double t0 = MSTimeF(); HCE_WorldTickBody(); HCE_Prof.Report(GetClassName() .. " WorldTick", t0);
+	}
+	void HCE_WorldTickBody()
+	{
 		if(level.maptime % 105 == 52) Cleanup();
 		if(level.maptime % 35 == 17) BodyTimer();
 		if(lateHunters.Size()) PairLateHunters();
@@ -613,6 +618,11 @@ class HCE_SpawnAllHandler : EventHandler
 	// keeps looked[] up to date: a Marine stays "looked at" for 12 tics after the crosshair leaves him, so the overlay
 	// can fade rather than blink
 	override void WorldTick()
+	{
+		if(!HCE_Prof.On()) { HCE_WorldTickBody(); return; }
+		double t0 = MSTimeF(); HCE_WorldTickBody(); HCE_Prof.Report(GetClassName() .. " WorldTick", t0);
+	}
+	void HCE_WorldTickBody()
 	{
 		for(int i = 0; i < MAXPLAYERS; i++)
 		{
@@ -786,7 +796,7 @@ class HCE_SpawnAllHandler : EventHandler
 	// leatherneck2). To change what a command includes, edit the name filters in the first loop.
 	override void NetworkProcess(ConsoleEvent e)
 	{
-		if(e.Name == "hce_squad") { SquadOrder(e); return; }
+		if(e.Name == "hce_squad") { double t0 = MSTimeF(); SquadOrder(e); if(HCE_Prof.On()) HCE_Prof.Report(String.Format("squad order %d", e.Args[0]), t0); return; }
 		if(e.Name != "hce_spawnall" && e.Name != "hce_spawnmarines" && e.Name != "hce_spawnmarines2" && e.Name != "hce_spawnodsts"
 			&& e.Name != "hce_spawnsentinels") return;
 		bool sentinels = e.Name == "hce_spawnsentinels";          // reclaimer: only the Sentinels
@@ -1270,6 +1280,11 @@ class HCE_Encounters : EventHandler
 	// sight within 512, or 640 with the foes down), the fight becomes an ordinary one, the Marines fall in behind that
 	// player, and one of them says thanks (foes down) or calls him over
 	override void WorldTick()
+	{
+		if(!HCE_Prof.On()) { HCE_WorldTickBody(); return; }
+		double t0 = MSTimeF(); HCE_WorldTickBody(); HCE_Prof.Report(GetClassName() .. " WorldTick", t0);
+	}
+	void HCE_WorldTickBody()
 	{
 		if(level.maptime % 17) return;
 		for(int i = 0; i < enc.Size(); i++)

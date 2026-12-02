@@ -2842,6 +2842,9 @@ def build(cfg=None):
         """HCE_Random<char>: a RandomSpawner over the character's classes lst, weighted by RANDOM_WEIGHTS, with the
         next DoomEdNum"""
         nonlocal ed
+        # (no Marine comes with the auto-cannon, the GPMG, from a random spawner: the user's "remove the autocannon from
+        # the pool of weapons marines can hold". Its class stays, to be placed by name)
+        if char.startswith('Marine'): lst = [c for c in lst if not c.endswith('Gpmg')]
         weights = {c: RANDOM_WEIGHTS.get(c, 1) for c in lst}
         pz_ = '\n'.join(f'\t\tDropItem "{c}", 255, {weights[c]};' for c in lst)
         keys = editor_keys(f'HCE_Random{char}', char, team[char], f'Random {words(char)}', sprite_of=lst[0])

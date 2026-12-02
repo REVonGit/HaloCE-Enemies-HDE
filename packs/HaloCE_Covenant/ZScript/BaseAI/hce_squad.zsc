@@ -108,13 +108,23 @@ mixin class HCE_SquadCode
 	// Holds an exact spot (take position, a stack by a door, a place in a cleared room): the hold order on spot, facing
 	// face; via: a point to pass through on the way (the doorway). The way there is planned round walls, ledges and
 	// hazards (HCE_PlanPath), through via first when there is one.
-	void HCE_HoldSpot(vector2 spot, double face, vector2 via = (0, 0), bool useVia = false)
+	// (later: tics from now his way there is planned, he setting off straight for it meanwhile. A whole squad sent
+	// somewhere at once each planned its way in the tic of the order, a search of thousands of cells a man: 55 to 300
+	// ms for 80 of them, a hitch on every "take position" (the user's performance log). The order gives each a turn,
+	// one a tic)
+	int hce_planAt;
+	void HCE_HoldSpot(vector2 spot, double face, vector2 via = (0, 0), bool useVia = false, int later = 0)
 	{
 		if(!HCE_InSquad() || health <= 0 || hce_betrayed) return;
 		hce_pathX.Clear(); hce_pathY.Clear();
 		vector2 from = pos.xy;
-		if(useVia) { HCE_PlanPath(from, via); from = via; }
-		HCE_PlanPath(from, spot);
+		hce_planAt = 0;
+		if(later > 0 && !useVia) hce_planAt = level.maptime + later;
+		else
+		{
+			if(useVia) { HCE_PlanPath(from, via); from = via; }
+			HCE_PlanPath(from, spot);
+		}
 		useVia = false;
 		hce_squadOrder = HCE_ORDER_HOLD;
 		hce_holdPos = (spot, pos.z);
@@ -127,7 +137,7 @@ mixin class HCE_SquadCode
 	}
 
 	// The way from a to b for this body, added to hce_pathX / Y (the turning points, then b): an A* search over a
-	// 32-unit grid round the two (to 384 units past them, 6000 cells at most) whose cells are open floor he fits on
+	// 32-unit grid round the two (to 384 units past them, 3000 cells looked at at most) whose cells are open floor he fits on
 	// (headroom, no wall within his radius, no hazard he isn't already in) and whose steps are walkable (a rise or
 	// drop of 24 at most, no wall or impassable line crossed), the corners then cut wherever a straight walk does as
 	// well. No way found: straight there.
@@ -145,13 +155,13 @@ mixin class HCE_SquadCode
 		Array<int> open;
 		g[si] = 0; cst[si] = 1; open.Push(si);
 		int found = -1, n = 0;
-		while(open.Size() > 0 && n++ < 6000)
+		while(open.Size() > 0 && n++ < 3000)
 		{
 			int bi = 0; double bf = 1e18;
 			for(int k = 0; k < open.Size(); k++)
 			{
 				int c = open[k];
-				double f = g[c] + (HCE_Cell(c, W, x0, y0, STEP) - b).Length();
+				double f = g[c] + 1.6 * (HCE_Cell(c, W, x0, y0, STEP) - b).Length();      // (weighted toward the goal: over open ground it goes nearly straight at it, a fraction of the cells looked at, for a way a little less than the shortest)
 				if(f < bf) { bf = f; bi = k; }
 			}
 			int c = open[bi]; open.Delete(bi); cst[c] = 2;
@@ -381,7 +391,7 @@ mixin class HCE_SquadCode
 		if(HCE_MountedOrders.TakePosition(squad, pl, at, z, r)) return;      // (with vehicles in it: theirs, and the squad in files off it)
 		double gap = r * 2.2;
 		Array<double> sx, sy; Array<bool> onLift;
-		for(int ring = 0; ring <= 8 && sx.Size() < squad.Size() * 3; ring++)
+		for(int ring = 0; ring <= 12 && sx.Size() < squad.Size() + (lift ? squad.Size() * 2 : 6); ring++)      // (enough places and a few over; on a lift three times, its own found among them)
 		{
 			int n = ring == 0 ? 1 : ring * 6;
 			for(int k = 0; k < n; k++)
@@ -408,10 +418,10 @@ mixin class HCE_SquadCode
 			vector2 p = (ox[i], oy[i]);
 			int best = 0;
 			for(int j = 1; j < left.Size(); j++) if((left[j].pos.xy - p).Length() < (left[best].pos.xy - p).Length()) best = j;
-			left[best].HCE_HoldSpot(p, pl.angle);
+			left[best].HCE_HoldSpot(p, pl.angle, later: i);
 			left.Delete(best);
 		}
-		for(int i = 0; i < left.Size(); i++) left[i].HCE_HoldSpot((ox[ox.Size() - 1], oy[oy.Size() - 1]), pl.angle);
+		for(int i = 0; i < left.Size(); i++) left[i].HCE_HoldSpot((ox[ox.Size() - 1], oy[oy.Size() - 1]), pl.angle, later: 90 + i);
 	}
 
 	// "press that button": walk to the switch the player pointed at and use it
@@ -1223,6 +1233,13 @@ class HCE_Formation : Thinker
 	// his path every 16 units (160 points), and every 10 tics switches wedge <-> file by the room either side
 	// (file under 224 units, wedge again over 300).
 	override void Tick()
+	{
+		let pcv = CVar.FindCVar("hdemp_perfhud");
+		if(!pcv || pcv.GetInt() < 2) { FormTick(); return; }
+		double t0 = MSTimeF(); FormTick(); double dt = MSTimeF() - t0;
+		if(dt > 4) Console.Printf("HCE SLOW formation %.1f ms roster %d all %d foes %d drill %d", dt, roster.Size(), all.Size(), foes.Size(), drill);
+	}
+	void FormTick()
 	{
 		if(!leader) { Destroy(); return; }
 		for(int i = roster.Size() - 1; i >= 0; i--)
@@ -2120,7 +2137,7 @@ class HCE_MountedOrders play
 		for(int i = 0; i < mounted.Size(); i++)
 		{
 			int k = col.Find(mh[i]); if(k == col.Size()) k = 0;
-			mounted[i].HCE_HoldSpot(at - fw * (k * 420.0), hd);
+			mounted[i].HCE_HoldSpot(at - fw * (k * 420.0), hd, later: 1 + i);
 		}
 		// (those on foot: file by file out from the line, rank by rank back from the point, a side each in turn; each
 		// place in turn to the nearest still without one)
@@ -2134,7 +2151,7 @@ class HCE_MountedOrders play
 			if(!level.IsPointInLevel((p, pz + 1)) || !HaloDoom_EnemyBase.HCE_SpotFits(p, r, pz) || !Walkable(at - fw * (row * 88.0 + (f2 % 2) * 44.0), p)) continue;      // (and a way to it a man can walk from the line abreast of it)
 			int best = 0;
 			for(int i = 1; i < left.Size(); i++) if((left[i].pos.xy - p).Length() < (left[best].pos.xy - p).Length()) best = i;
-			left[best].HCE_HoldSpot(p, hd + side * 90);
+			left[best].HCE_HoldSpot(p, hd + side * 90, later: 1 + mounted.Size() + (foot.Size() - left.Size()));
 			left.Delete(best);
 		}
 		return true;

@@ -107,10 +107,17 @@ class HCE_WarmHandler : EventHandler
 
 	override void WorldTick()
 	{
+		if(!HCE_Prof.On()) { HCE_WorldTickBody(); return; }
+		double t0 = MSTimeF(); HCE_WorldTickBody(); HCE_Prof.Report(GetClassName() .. " WorldTick", t0);
+	}
+	void HCE_WorldTickBody()
+	{
+		bool prof = HCE_Prof.On(); double t0 = prof ? MSTimeF() : 0;
 		if(level.maptime == 2) ReadWarmLumps();
 		bool sounds = On('hce_warmsounds');
-		if(level.maptime % 35 == 5 && sounds) NoteVoices();
-		if(sounds && queue.Size() > 0 && level.maptime % WARM_EVERY == 0) WarmOne();
+		if(level.maptime % 35 == 5 && sounds) { NoteVoices(); if(prof) HCE_Prof.Report("warm NoteVoices", t0); }
+		if(prof) t0 = MSTimeF();
+		if(sounds && queue.Size() > 0 && level.maptime % WARM_EVERY == 0) { String q0 = queue[0]; WarmOne(); if(prof) HCE_Prof.Report("warm sound " .. q0, t0); }
 	}
 
 	// ---- the HCEWARM lumps: a speck per shader line ('<class> <style> <skin folder> <skin file>') at every player's

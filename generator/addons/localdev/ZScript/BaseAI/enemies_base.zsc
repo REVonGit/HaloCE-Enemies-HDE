@@ -3373,18 +3373,22 @@ class HaloDoom_EnemyBase : Actor abstract
 	// in one (a vehicle has come to a stop over him, or been set down on him): out of it by the shortest way, at a run
 	void HCE_HullOut()
 	{
-		if(hce_nadeRunTics > 0 || !HCE_HullWalker()) return;
+		if(!HCE_HullWalker()) return;
+		bool running = hce_nadeRunTics > 0, onTop = pos.z > floorz + 16;
+		if(running && !onTop) return;
 		double d; vector2 o;
-		[d, o] = hce_hulls.Depth(pos.xy, radius, pos.z, height, 0);
-		if(d <= 0) { hce_hullTics = 0; return; }
-		hce_nadeRunAngle = atan2(o.y, o.x); hce_nadeRunTics = 8;
+		[d, o] = hce_hulls.Depth(pos.xy, radius, pos.z, height, onTop ? 64 : 0);      // (on top: its solid box is wider than its hull)
+		if(d <= 0) { if(!running) hce_hullTics = 0; return; }
+		if(!running) { hce_nadeRunAngle = atan2(o.y, o.x); hce_nadeRunTics = 8; }
 		// (in its solid box as well, where no step of his is let go anywhere: after a moment, straight out through it,
 		// as one stood in a friend steps out of him)
-		if(++hce_hullTics > 12)
+		// One stood on top of it (it drove in under him, or he dropped onto it) walks off its nearest edge at once,
+		// whatever the drop: no order of his is carried out from up there, and it can't move off without throwing him
+		if(onTop || ++hce_hullTics > 12)
 		{
 			vector2 np = pos.xy + o * hce_runSpeed;
 			bool thru = bTHRUACTORS; bTHRUACTORS = true;
-			if(!HCE_HazardAt(np)) TryMove(np, 0);
+			if(!HCE_HazardAt(np)) TryMove(np, onTop);
 			bTHRUACTORS = thru;
 		}
 	}
@@ -9661,7 +9665,7 @@ class HCE_GripTable : Object play
 class HCE_Hulls : Thinker
 {
 	int tic; transient bool looked; transient Service svc;
-	Array<double> hx, hy, hc, hs, hl, hw, hz, hh;
+	Array<double> hx, hy, hc, hs, hl, hw, hz, hh, hv;
 	static HCE_Hulls Get()
 	{
 		let it = ThinkerIterator.Create("HCE_Hulls", STAT_STATIC); let h = HCE_Hulls(it.Next());
@@ -9672,7 +9676,7 @@ class HCE_Hulls : Thinker
 	{
 		if(tic == level.maptime) return hx.Size();
 		tic = level.maptime;
-		hx.Clear(); hy.Clear(); hc.Clear(); hs.Clear(); hl.Clear(); hw.Clear(); hz.Clear(); hh.Clear();
+		hx.Clear(); hy.Clear(); hc.Clear(); hs.Clear(); hl.Clear(); hw.Clear(); hz.Clear(); hh.Clear(); hv.Clear();
 		if(!looked) { looked = true; let it = ServiceIterator.Find("HDEMP_HullService"); svc = it ? it.Next() : null; }
 		if(!svc) return 0;
 		int n = svc.GetInt("count");
@@ -9681,7 +9685,7 @@ class HCE_Hulls : Thinker
 			double ang = svc.GetDouble("hull", "", i * 8 + 2);
 			hx.Push(svc.GetDouble("hull", "", i * 8)); hy.Push(svc.GetDouble("hull", "", i * 8 + 1)); hc.Push(cos(ang)); hs.Push(sin(ang));
 			hl.Push(svc.GetDouble("hull", "", i * 8 + 3)); hw.Push(svc.GetDouble("hull", "", i * 8 + 4));
-			hz.Push(svc.GetDouble("hull", "", i * 8 + 5)); hh.Push(svc.GetDouble("hull", "", i * 8 + 6));
+			hz.Push(svc.GetDouble("hull", "", i * 8 + 5)); hh.Push(svc.GetDouble("hull", "", i * 8 + 6)); hv.Push(svc.GetDouble("hull", "", i * 8 + 7));
 		}
 		return n;
 	}
@@ -9699,16 +9703,22 @@ class HCE_Hulls : Thinker
 	}
 	// how deep a body (radius r, feet at z, h tall) at p is in a hull grown by r and pad (0: clear of them all), and
 	// the shortest way out of it
-	double, vector2 Depth(vector2 p, double r, double z, double h, double pad)
+	// (lane: its way as well, that many tics of its going ahead of it, up to 420: a place to stand is not in it)
+	double, vector2 Depth(vector2 p, double r, double z, double h, double pad, double lane = 0)
 	{
 		double best = 0; vector2 way = (0, 0);
 		int n = Count();
 		for(int i = 0; i < n; i++)
 		{
-			if(z > hz[i] + hh[i] || z + h < hz[i]) continue;
+			if(z > hz[i] + hh[i] + 96 || z + h < hz[i]) continue;      // (stood on top of it is in it: nobody's place is up there)
 			vector2 rel = p - (hx[i], hy[i]);
 			double x = rel.x * hc[i] + rel.y * hs[i], y = -rel.x * hs[i] + rel.y * hc[i];
 			double dx = hl[i] + r + pad - abs(x), dy = hw[i] + r + pad - abs(y);
+			if(lane > 0 && abs(hv[i]) > 1 && dy > 0)
+			{
+				double ext = min(abs(hv[i]) * lane, 420), xs = hv[i] > 0 ? x : -x;
+				if(xs > 0 && xs < hl[i] + r + pad + ext) dx = max(dx, dy + 1);      // (in its way: out to the side)
+			}
 			if(dx <= 0 || dy <= 0) continue;
 			double d = min(dx, dy);
 			if(d > best) { best = d; way = dy <= dx ? (-hs[i], hc[i]) * (y >= 0 ? 1 : -1) : (hc[i], hs[i]) * (x >= 0 ? 1 : -1); }

@@ -1388,6 +1388,10 @@ class HCE_Formation : Thinker
 		int k = roster.Find(m);
 		if(k == roster.Size()) { roster.Push(m); k = roster.Size() - 1; }
 		Actor foe = m.target;
+		// escorting his vehicle, the fight is fought from the files: its flanks and rear are theirs to hold, and a team
+		// bounding off or bunched behind it is in its way when it turns or backs (the drills are for a leader on foot)
+		Spot(m, spotTmp, faceTmp);
+		if(escort) { aPos = spotTmp; aR = 72; aRush = false; return; }
 		if(drill == 0 || !foe) { Spot(m, spotTmp, faceTmp); aPos = InReach(m, foe, spotTmp); aR = 64; aRush = false; return; }
 		int team = k % 2;
 		bool moving = bounding == team;
@@ -1571,7 +1575,7 @@ class HCE_Formation : Thinker
 		if(!hulls) hulls = HCE_Hulls.Get();
 		if(hulls.Count() > 0 && m && !m.FindInventory("HDEMP_MarineBoarding"))
 		{
-			double d; vector2 o; [d, o] = hulls.Depth(spot, m.radius, m.pos.z, m.height, 40);
+			double d; vector2 o; [d, o] = hulls.Depth(spot, m.radius, m.pos.z, m.height, 40, 60);
 			if(d > 0 && Open(spot + o * d)) spot += o * d;
 		}
 	}

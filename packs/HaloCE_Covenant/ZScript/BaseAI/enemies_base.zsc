@@ -9685,6 +9685,18 @@ class HCE_Hulls : Thinker
 		}
 		return n;
 	}
+	// the hull p is in (one riding in it), -1 none
+	int Holding(vector2 p, double z)
+	{
+		int n = Count();
+		for(int i = 0; i < n; i++)
+		{
+			if(z > hz[i] + hh[i] + 64 || z < hz[i] - 32) continue;
+			vector2 rel = p - (hx[i], hy[i]);
+			if(abs(rel.x * hc[i] + rel.y * hs[i]) < hl[i] + 24 && abs(-rel.x * hs[i] + rel.y * hc[i]) < hw[i] + 24) return i;
+		}
+		return -1;
+	}
 	// how deep a body (radius r, feet at z, h tall) at p is in a hull grown by r and pad (0: clear of them all), and
 	// the shortest way out of it
 	double, vector2 Depth(vector2 p, double r, double z, double h, double pad)

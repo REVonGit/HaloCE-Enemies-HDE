@@ -516,7 +516,7 @@ mixin class HCE_SquadCode
 			// it, for its driver's room (the user's "marines don't crowd around a vehicle once all seats are occupied so
 			// the driver has proper clearance"), each on the ring where he stands; those sent to a seat
 			// (HDEMP_MarineBoarding, HDE-Maps') go to it
-			if(p.FindInventory("HDEMP_Riding") && !FindInventory("HDEMP_MarineBoarding"))
+			if(p.FindInventory("HDEMP_Riding") && !FindInventory("HDEMP_MarineBoarding") && !hce_formation.escort)      // (its files down his vehicle's sides, when its hull is known: HCE_Formation.EscortSpot)
 			{
 				vector2 off = pos.xy - p.pos.xy; double ol = off.Length();
 				off = ol > 1 ? off / ol : (cos(angle + 180), sin(angle + 180));
@@ -1575,8 +1575,76 @@ class HCE_Formation : Thinker
 			if(d > 0 && Open(spot + o * d)) spot += o * d;
 		}
 	}
+	// ---- round a vehicle the player rides in, as infantry move with a vehicle (FM 7-20 app. D: its crew is "blind to
+	// infantry soldiers near their vehicle", so they keep off its hull and out of its way ahead and behind, and guard
+	// its flanks and rear; the Marines' combined patrols' double column, one file each side of the route, dispersed
+	// along its length): files down both its sides, the first abreast of its middle and the rest back from there, a
+	// man every 88, the files of a side 80 apart and staggered; ten to a file, so a big squad stands more files out,
+	// not a longer tail. No place ahead of its nose or behind its tail within its width. On the move each watches
+	// outboard and ahead; halted, straight outboard (the halt's all-round watch); the last rank, the rear.
+	// The hull is HDE-Maps' to tell (HCE_Hulls); without it, the ring round him as before (escort false)
+	bool escort;
+	double escWide[2]; int escTic;      // how far out each side's first file walks (left, right): beyond the vehicles that follow his in column
+	void EscortWide(int h)
+	{
+		if(escTic == level.maptime) return;
+		escTic = level.maptime;
+		vector2 c = (hulls.hx[h], hulls.hy[h]), fw = (hulls.hc[h], hulls.hs[h]), lf = (-fw.y, fw.x);
+		double want[2]; want[0] = want[1] = hulls.hw[h] + ESC_OFF;
+		int n = hulls.Count();
+		for(int i = 0; i < n; i++)
+		{
+			if(i == h) continue;
+			vector2 rel = (hulls.hx[i], hulls.hy[i]) - c, fi = (hulls.hc[i], hulls.hs[i]);
+			double al = rel dot fw, lt = rel dot lf;
+			if(al > 200 || al < -1100 || abs(lt) > 420) continue;      // (those in his column: behind him, near his line)
+			double ext = hulls.hw[i] * abs(fw dot fi) + hulls.hl[i] * abs(lf dot fi);
+			want[0] = max(want[0], lt + ext + 110);
+			want[1] = max(want[1], -lt + ext + 110);
+		}
+		for(int k = 0; k < 2; k++)
+		{
+			if(escWide[k] <= 0) escWide[k] = want[k];
+			escWide[k] += clamp(want[k] - escWide[k], -1.5, 4);      // (out quicker than back in)
+		}
+	}
+	const ESC_OFF = 140.0; const ESC_FILE = 80.0; const ESC_GAP = 88.0; const ESC_LEN = 10;
+	bool EscortSpot(HaloDoom_EnemyBase m, out vector2 spot, out double face)
+	{
+		escort = false;
+		if(RideClear() <= 0) return false;
+		if(!hulls) hulls = HCE_Hulls.Get();
+		int h = hulls.Holding(leader.pos.xy, leader.pos.z); if(h < 0) return false;
+		escort = true;
+		int k = roster.Find(m);
+		if(k == roster.Size()) { roster.Push(m); k = roster.Size() - 1; }
+		int n = roster.Size();
+		int files = clamp((n + ESC_LEN * 2 - 1) / (ESC_LEN * 2), 1, 5);
+		int j = k / 2, fl = j % files, row = j / files, rows = ((n + 1) / 2 + files - 1) / files;
+		double side = k % 2 ? -1 : 1;
+		vector2 c = (hulls.hx[h], hulls.hy[h]), fw = (hulls.hc[h], hulls.hs[h]), lf = (-fw.y, fw.x);
+		double hd = atan2(fw.y, fw.x);
+		double along = -row * ESC_GAP - (fl % 2) * ESC_GAP * 0.5, lat;
+		EscortWide(h);
+		lat = escWide[side > 0 ? 0 : 1] + m.radius + fl * ESC_FILE;
+		// the files follow its track, as a column does, not swing round with its every turn: a rank's place is beside
+		// the point that far back down the way it came
+		double back = -along;
+		if(back > 1)
+		{
+			vector2 q = TrailPoint(back), d = TrailPoint(max(0, back - 64)) - TrailPoint(back + 64);
+			double dl = d.Length();
+			if(dl > 8) { d /= dl; if(d dot fw < -0.3) d = fw; c = q + (c - leader.pos.xy); fw = d; lf = (-d.y, d.x); hd = atan2(d.y, d.x); along = 0; }
+		}
+		spot = c + fw * along + lf * side * lat + lead * 10;
+		bool moving = lead.Length() > 1;
+		face = row == rows - 1 && rows > 1 ? hd + 180 : hd + side * (moving ? 30 : 90);
+		if(!Open(spot)) spot = TrailPoint(hulls.hl[h] + 120 + row * ESC_GAP + fl * 40);      // (in a wall: down its path behind it)
+		return true;
+	}
 	void SpotRaw(HaloDoom_EnemyBase m, out vector2 spot, out double face)
 	{
+		if(EscortSpot(m, spot, face)) return;
 		SpotAt(m, spot, face);
 		double clr = RideClear();
 		if(clr <= 0) return;

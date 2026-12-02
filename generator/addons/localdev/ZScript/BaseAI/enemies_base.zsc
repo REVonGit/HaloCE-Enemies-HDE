@@ -192,6 +192,7 @@ class HaloDoom_EnemyBase : Actor abstract
 		if(!hce_enabled) vel.xy *= moveFriction;
 		else if(health > 0 && !bHCE_Flying && !bNOGRAVITY && !isFrozen()) HCE_SlideOffTick();
 		if(hce_enabled && health > 0 && hce_shove != (0, 0) && !isFrozen()) HCE_ShoveTick();
+		if(hce_enabled && bFRIENDLY && health > 0 && !hce_ride && !bHCE_Flying && !isFrozen()) HCE_MakeWayTick();
 
 		// Only use this when Chase3D is being used.
 		if(!keepChaseAngle)
@@ -247,6 +248,37 @@ class HaloDoom_EnemyBase : Actor abstract
 	// a shotgun shove: the body pushed back over a few tics (its own movement zeroes its velocity every step, so the
 	// push is a slide of its own), easing off
 	vector2 hce_shove;
+	// A player walking into a friend moves him out of the way, as the Chief shoulders Marines aside in Halo 3 by walking
+	// at them (the user's "give chief the ability to shove marines out of the way by simply walking at them"): one he
+	// is walking at, within a step of touching, is slid off to the side he is nearer and a little on ahead, at about
+	// the player's own speed, whatever he is doing, and steps on that way of himself for a moment after. One he is
+	// pushed against, a friend too, is passed the push, so a crowd opens. Never off a ledge (the move is a walked one).
+	// To change how hard, edit the 0.9; how near it starts, the 20.
+	void HCE_MakeWayTick()
+	{
+		for(int i = 0; i < MAXPLAYERS; i++)
+		{
+			if(!playeringame[i]) continue;
+			let p = players[i].mo;
+			if(!p || p.health <= 0 || p.pos.z > pos.z + height || p.pos.z + p.height < pos.z) continue;
+			vector2 d = pos.xy - p.pos.xy; double dist = d.Length(), sp = p.vel.xy.Length();
+			if(sp < 1.5 || dist > radius + p.radius + 20 || dist < 0.1) continue;
+			vector2 pu = p.vel.xy / sp;
+			if((pu dot d) < dist * 0.45) continue;                     // (not walking at him)
+			vector2 sd = (-pu.y, pu.x); double cr = sd dot d;
+			if(abs(cr) < 2) cr = (GetAge() + i) & 1 ? 1 : -1;      // (dead ahead of him: either side, his own one)
+			if(cr < 0) sd = -sd;
+			vector2 way = (sd * 0.85 + pu * 0.5).Unit(); double s = clamp(sp * 0.9, 3, 9);
+			if(!TryMove(pos.xy + way * s, 0))
+			{
+				let b = HaloDoom_EnemyBase(BlockingMobj);
+				if(b && b != self && b.bFRIENDLY && b.health > 0 && !b.hce_ride) b.hce_shove = way * s;      // (the push passed on)
+				if(!TryMove(pos.xy + sd * s, 0)) TryMove(pos.xy + pu * s, 0);
+			}
+			if(hce_nadeRunTics <= 0 && hce_animLock <= 0 && hce_diveTics <= 0) { hce_nadeRunAngle = atan2(way.y, way.x); hce_nadeRunTics = 8; }
+			return;
+		}
+	}
 	// Slides the body along hce_shove each tic until it fades below 0.2 units or hits something.
 	// To change how fast a shove dies off, edit the 0.72 decay; the push itself is set in DamageMobJ (HaloShotgun_Bullet).
 	void HCE_ShoveTick()

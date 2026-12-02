@@ -1183,6 +1183,7 @@ class HCE_Formation : Thinker
 {
 	const INTERVAL = 112;        // between neighbours on a wedge arm (diagonal)
 	const FILE_GAP = 80;         // between men in file
+	const STANDOFF = 72;         // nobody's place nearer him than this much further back (the user's "they need to not magnetize so close to him")
 	const ARM = 4;               // men per arm before the rest fall in down the middle
 	Actor leader;
 	Array<double> tx, ty;        // the leader's path, newest first, a point every 16 units
@@ -1518,6 +1519,7 @@ class HCE_Formation : Thinker
 			}
 			sc -= 0.15 * (p - a).Length();
 			sc -= LaneCost(p, m.radius);
+			if(leader && (p - leader.pos.xy).Length() < 104) sc -= 100;      // (not a post at his elbow)
 			for(int i = 0; i < all.Size(); i++)
 			{
 				let o = all[i];
@@ -1690,7 +1692,7 @@ class HCE_Formation : Thinker
 		bool last = k == n - 1 && n > 2;
 		if(tight)
 		{
-			double back = FILE_GAP * (k + 1) + 16;
+			double back = FILE_GAP * (k + 1) + 16 + STANDOFF * 0.6;
 			spot = TrailPoint(back);
 			vector2 ahead = TrailPoint(max(0, back - 32));
 			face = last ? atan2(spot.y - ahead.y, spot.x - ahead.x) : atan2(ahead.y - spot.y, ahead.x - spot.x);
@@ -1703,7 +1705,7 @@ class HCE_Formation : Thinker
 			// wedge, 68 units apart, ring after ring 72 out, facing out over the rear -- a compact group round him
 			// rather than a column trailing far behind (which had its tail running to and fro along his path)
 			int j = k - ARM * 2;
-			double r = 200, cnt = 1;
+			double r = 200 + STANDOFF, cnt = 1;
 			for(int g = 0; g < 40; g++)
 			{
 				cnt = max(1, int(r * (220.0 / 57.2958) / 68));
@@ -1720,12 +1722,12 @@ class HCE_Formation : Thinker
 		{
 			int r = k / 2 + 1;
 			double side = (k % 2 == 0) ? 1 : -1;        // left arm first, then right
-			back = r * INTERVAL * 0.72; lat = r * INTERVAL * 0.70 * side;
+			back = STANDOFF + r * INTERVAL * 0.72; lat = r * INTERVAL * 0.70 * side;
 			face = heading + 40 * side;
 		}
 		else
 		{
-			back = (ARM - 1 + (k - ARM * 2)) * INTERVAL * 0.72 + INTERVAL * 0.5; lat = 0;
+			back = STANDOFF + (ARM - 1 + (k - ARM * 2)) * INTERVAL * 0.72 + INTERVAL * 0.5; lat = 0;
 			face = heading;
 		}
 		if(last) face = heading + 180;

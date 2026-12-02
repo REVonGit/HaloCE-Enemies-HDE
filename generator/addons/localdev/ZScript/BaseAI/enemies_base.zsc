@@ -1573,6 +1573,7 @@ class HaloDoom_EnemyBase : Actor abstract
 		if(hce_jumpState > 0) { HCE_JumpTick(); return; }
 		if(hce_action != HCE_ACT_KAMIKAZE && HCE_GrenadeCheck()) return;
 		if(hce_action != HCE_ACT_KAMIKAZE && HCE_BarrelDanger()) return;
+		HCE_HullOut();
 		if(hce_nadeRunTics > 0) { HCE_NadeRunTick(); return; }
 		if(!hce_bondLooked) HCE_BondLink();
 		if(hce_button && HCE_ButtonTick()) return;
@@ -3339,6 +3340,7 @@ class HaloDoom_EnemyBase : Actor abstract
 		}
 		if(HCE_HazardAt(np)) return false;                                  // lava, slime, a crusher
 		if(HCE_DangerStep(np)) return false;                                // where its friends have been dying
+		if(HCE_HullStep(np)) return false;                                  // into a vehicle's hull (HCE_Hulls)
 		if(!TryMove(np, 0))
 		{
 			// already standing over a drop (a lift has carried him up with a foot over its edge): a step that keeps
@@ -3348,6 +3350,45 @@ class HaloDoom_EnemyBase : Actor abstract
 		vel.xy = (0, 0);
 		return true;
 	}
+
+	// A vehicle's hull (HCE_Hulls): a step into one, or deeper into one it is in, is refused like a wall, and the
+	// steering fans out round it; a step out of one is a step. Not for a flyer, one riding, or one on its way to a
+	// seat of the vehicle (HDE-Maps' HDEMP_MarineBoarding)
+	HCE_Hulls hce_hulls;
+	bool HCE_HullWalker()
+	{
+		if(bNOGRAVITY || bFLOAT || bTHRUACTORS || hce_ride) return false;
+		if(!hce_hulls) hce_hulls = HCE_Hulls.Get();
+		return hce_hulls.Count() > 0 && !FindInventory("HDEMP_MarineBoarding");
+	}
+	bool HCE_HullStep(vector2 np)
+	{
+		if(!HCE_HullWalker()) return false;
+		double dn, dw; vector2 o;
+		[dn, o] = hce_hulls.Depth(np, radius, pos.z, height, 8);
+		if(dn <= 0) return false;
+		[dw, o] = hce_hulls.Depth(pos.xy, radius, pos.z, height, 8);
+		return dn >= dw;
+	}
+	// in one (a vehicle has come to a stop over him, or been set down on him): out of it by the shortest way, at a run
+	void HCE_HullOut()
+	{
+		if(hce_nadeRunTics > 0 || !HCE_HullWalker()) return;
+		double d; vector2 o;
+		[d, o] = hce_hulls.Depth(pos.xy, radius, pos.z, height, 0);
+		if(d <= 0) { hce_hullTics = 0; return; }
+		hce_nadeRunAngle = atan2(o.y, o.x); hce_nadeRunTics = 8;
+		// (in its solid box as well, where no step of his is let go anywhere: after a moment, straight out through it,
+		// as one stood in a friend steps out of him)
+		if(++hce_hullTics > 12)
+		{
+			vector2 np = pos.xy + o * hce_runSpeed;
+			bool thru = bTHRUACTORS; bTHRUACTORS = true;
+			if(!HCE_HazardAt(np)) TryMove(np, 0);
+			bTHRUACTORS = thru;
+		}
+	}
+	int hce_hullTics;
 
 	// Hazards. A step that would put a walker into a damaging floor it isn't already in (lava, slime, nukage: the
 	// sector's damageamount), or under a crusher on its way down (or one with no room left under it), is refused
@@ -9608,4 +9649,58 @@ class HCE_GripTable : Object play
 	virtual Name Gun(Actor a, int rig, int lo) { return 'None'; }            // the gun it holds: loadout lo's (-1: its class's own)
 	virtual bool Find(int rig, Name gun, Name stance) { return false; }      // is the hand moved for this body, gun and stance: the above set
 	virtual void Reach(HaloDoom_EnemyBase e, bool on) {}                     // the arm put there (on), or let go (hce_grip.zsc)
+}
+
+// ---- vehicles' hulls: what a walker walks round. HDE-Maps' vehicles are drawn longer than the box the engine stops
+// a body at (a Kangaroo's nose and tail by 70 units), so the Marines walked into them and stood in them, and
+// HDE-Maps shoved them back out, a step at a time against their own walking: the user's "why does the game need to
+// push them?". It doesn't: each hull is an obstacle to a walker's own steps (HCE_StepTo: no step into one, only out
+// of one), one found inside one walks out of it himself (HCE_HullOut), and the squad's places are never in one
+// (HCE_PlayerSquad.Spot). The hulls are HDE-Maps' own to tell (its HDEMP_HullService, found by name: without it,
+// none), read once a tic: each its middle, its heading, its half length and width, its floor and height.
+class HCE_Hulls : Thinker
+{
+	int tic; transient bool looked; transient Service svc;
+	Array<double> hx, hy, hc, hs, hl, hw, hz, hh;
+	static HCE_Hulls Get()
+	{
+		let it = ThinkerIterator.Create("HCE_Hulls", STAT_STATIC); let h = HCE_Hulls(it.Next());
+		if(!h) { h = new("HCE_Hulls"); h.ChangeStatNum(STAT_STATIC); h.tic = -1; }
+		return h;
+	}
+	int Count()
+	{
+		if(tic == level.maptime) return hx.Size();
+		tic = level.maptime;
+		hx.Clear(); hy.Clear(); hc.Clear(); hs.Clear(); hl.Clear(); hw.Clear(); hz.Clear(); hh.Clear();
+		if(!looked) { looked = true; let it = ServiceIterator.Find("HDEMP_HullService"); svc = it ? it.Next() : null; }
+		if(!svc) return 0;
+		int n = svc.GetInt("count");
+		for(int i = 0; i < n; i++)
+		{
+			double ang = svc.GetDouble("hull", "", i * 8 + 2);
+			hx.Push(svc.GetDouble("hull", "", i * 8)); hy.Push(svc.GetDouble("hull", "", i * 8 + 1)); hc.Push(cos(ang)); hs.Push(sin(ang));
+			hl.Push(svc.GetDouble("hull", "", i * 8 + 3)); hw.Push(svc.GetDouble("hull", "", i * 8 + 4));
+			hz.Push(svc.GetDouble("hull", "", i * 8 + 5)); hh.Push(svc.GetDouble("hull", "", i * 8 + 6));
+		}
+		return n;
+	}
+	// how deep a body (radius r, feet at z, h tall) at p is in a hull grown by r and pad (0: clear of them all), and
+	// the shortest way out of it
+	double, vector2 Depth(vector2 p, double r, double z, double h, double pad)
+	{
+		double best = 0; vector2 way = (0, 0);
+		int n = Count();
+		for(int i = 0; i < n; i++)
+		{
+			if(z > hz[i] + hh[i] || z + h < hz[i]) continue;
+			vector2 rel = p - (hx[i], hy[i]);
+			double x = rel.x * hc[i] + rel.y * hs[i], y = -rel.x * hs[i] + rel.y * hc[i];
+			double dx = hl[i] + r + pad - abs(x), dy = hw[i] + r + pad - abs(y);
+			if(dx <= 0 || dy <= 0) continue;
+			double d = min(dx, dy);
+			if(d > best) { best = d; way = dy <= dx ? (-hs[i], hc[i]) * (y >= 0 ? 1 : -1) : (hc[i], hs[i]) * (x >= 0 ? 1 : -1); }
+		}
+		return best, way;
+	}
 }

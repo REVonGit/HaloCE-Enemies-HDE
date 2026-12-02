@@ -1563,7 +1563,19 @@ class HCE_Formation : Thinker
 		Name rn = 'HDEMP_Riding'; class<Inventory> c = rn;      // (by name at run time: the Standalone and other mods don't have it)
 		return c && leader.FindInventory(c) ? RIDE_CLEAR : 0;
 	}
+	HCE_Hulls hulls;
 	void Spot(HaloDoom_EnemyBase m, out vector2 spot, out double face)
+	{
+		SpotRaw(m, spot, face);
+		// (never a place in or right by a vehicle's hull: out of it, and a body's width and a step clear)
+		if(!hulls) hulls = HCE_Hulls.Get();
+		if(hulls.Count() > 0 && m && !m.FindInventory("HDEMP_MarineBoarding"))
+		{
+			double d; vector2 o; [d, o] = hulls.Depth(spot, m.radius, m.pos.z, m.height, 40);
+			if(d > 0 && Open(spot + o * d)) spot += o * d;
+		}
+	}
+	void SpotRaw(HaloDoom_EnemyBase m, out vector2 spot, out double face)
 	{
 		SpotAt(m, spot, face);
 		double clr = RideClear();

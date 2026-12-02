@@ -284,7 +284,14 @@ class HaloDoom_EnemyBase : Actor abstract
 	void HCE_ShoveTick()
 	{
 		if(hce_shove.Length() < 0.2) { hce_shove = (0, 0); return; }
-		if(!TryMove(pos.xy + hce_shove, 0)) { hce_shove = (0, 0); return; }
+		if(!TryMove(pos.xy + hce_shove, 0))
+		{
+			// (a friend pushed against a friend passes it on, a little less of it: a crowd the player walks into opens
+			// all the way through, not only its first rank)
+			let b = HaloDoom_EnemyBase(BlockingMobj);
+			if(bFRIENDLY && b && b != self && b.bFRIENDLY && b.health > 0 && !b.hce_ride && b.hce_shove == (0, 0) && hce_shove.Length() > 2) b.hce_shove = hce_shove * 0.85;
+			hce_shove = (0, 0); return;
+		}
 		hce_shove *= 0.72;
 	}
 

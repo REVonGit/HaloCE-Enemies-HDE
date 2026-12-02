@@ -559,7 +559,7 @@ mixin class HCE_SquadCode
 			// blocked by the men round him or by the ground: he settles where he is until the player moves on
 			if(hce_fmWalking) hce_fmStuck = HCE_OnMovingLift() ? 0 : (pos.xy - hce_fmLastPos).Length() < 1.0 ? hce_fmStuck + 1 : max(0, hce_fmStuck - 1);   // riding a lift isn't being stuck
 			hce_fmLastPos = pos.xy;
-			if(hce_fmWalking && !pMoving && (hce_fmStuck > 14 && gd < 110 || (hce_fmStuck > 45 && !hce_formation.escort)))      // (escorting his vehicle, not wherever the crowd held him up: on to his file)
+			if(hce_fmWalking && !pMoving && (hce_fmStuck > 14 && gd < 110 || (hce_fmStuck > 45 && hce_formation.tight)))      // (settling wherever the crowd held him up is for a passage, where there is nowhere else: in the open, a big squad settled in heaps short of its places, round him on foot as round his vehicle)
 			{
 				hce_fmWalking = false; hce_fmHurry = false; hce_formSpot = pos.xy; hce_fmSettledBy = p.pos.xy; hce_fmSettledZ = pos.z;
 			}
@@ -1192,6 +1192,7 @@ class HCE_Formation : Thinker
 	bool tight;
 	vector2 lead;                // the leader's velocity, smoothed: the slots lead it, so a tap or a stop doesn't throw them
 	double ringHeading;          // a big squad's rear arcs turn after him slowly, so his every turn doesn't swing them round
+	int haltTics; bool ringOn; vector2 haltAt; double haltHead;      // (halted on foot: how long, the ring round where he halted, the way he was heading)
 	Array<HaloDoom_EnemyBase> roster;
 	// in a fight (HaloDoom_EnemyBase.HCE_DoctrineUNSC): the drill (1 attack, 2 break contact), which fire team is
 	// rushing (-1 neither: reacting to contact), when it swaps, the side the maneuver element flanks on
@@ -1246,6 +1247,10 @@ class HCE_Formation : Thinker
 		}
 		else escHeadSet = false;
 		lv = v;
+		// (halted on foot three seconds: the ring, till he has gone 128 from there)
+		if(rh >= 0 || v.Length() > 0.5) haltTics = 0; else haltTics++;
+		if(!ringOn && haltTics > 105) { ringOn = true; haltAt = leader.pos.xy; haltHead = heading; }
+		if(ringOn && (rh >= 0 || (leader.pos.xy - haltAt).Length() > 128)) ringOn = false;
 		if(v.Length() > 1.5) heading += Actor.DeltaAngle(heading, atan2(v.y, v.x)) * 0.12;   // the way he's going
 		lead += (v - lead) * 0.08;
 		ringHeading += Actor.DeltaAngle(ringHeading, heading) * 0.025;
@@ -1410,7 +1415,7 @@ class HCE_Formation : Thinker
 		Spot(m, spotTmp, faceTmp);
 		if(escort) { aPos = spotTmp; aR = 72; aRush = false; return; }
 		if(drill == 0 || !foe) { Spot(m, spotTmp, faceTmp); aPos = InReach(m, foe, spotTmp); aR = 64; aRush = false; return; }
-		int team = k % 2;
+		int team = (k / 4) % 2;      // (by fire team: SpotAt's fours)
 		bool moving = bounding == team;
 		double away = foe.AngleTo(leader);
 		if(drill == 2)
@@ -1559,6 +1564,15 @@ class HCE_Formation : Thinker
 		return a - Actor.AngleToVector(heading, dist);
 	}
 
+	// a place out in the open he can be followed to: no wall between, and no higher or lower than a slope would have
+	// it that far off (Open wants it within a step of his own level, which on a hillside threw most places out: they
+	// were all sent down his path instead, a heap at his heels)
+	bool OpenGround(vector2 p)
+	{
+		if(Walled(p)) return false;
+		double fz = HaloDoom_EnemyBase.HCE_FloorAt(p.x, p.y, leader.pos.z + 64);
+		return abs(fz - leader.floorz) <= 32 + 0.4 * (p - leader.pos.xy).Length();
+	}
 	bool Walled(vector2 p)
 	{
 		vector2 d = p - leader.pos.xy; double l = d.Length();
@@ -1699,42 +1713,65 @@ class HCE_Formation : Thinker
 			face = last ? atan2(spot.y - ahead.y, spot.x - ahead.x) : atan2(ahead.y - spot.y, ahead.x - spot.x);
 			return;
 		}
-		double back, lat;
-		if(k >= ARM * 2 && n > ARM * 2 + 4)
+		// ---- the leader on foot, in the open: fire teams of four, each a small wedge (its first man its point, two
+		// back on its flanks, the fourth out past one of them, the side changing team by team), as infantry move when
+		// contact may come (the squad column, fire teams in wedge). The teams stand in columns abreast behind him, the
+		// first directly behind him, the middle columns leading and each further out a step back, so the whole is a
+		// wedge of wedges: the most of its rifles to the front and to both flanks at once, and a line or a ring a few
+		// steps away. As many columns as keeps it about as deep as it is wide (one team: 1; 20 teams: 5 by 4).
+		// In contact (the drill on, enemies known) the two leading ranks of teams come up level with him in a line
+		// across the way to the enemy, a man every 72 from 110 off him either side, and face it; the ranks behind
+		// keep their places, the reserve, watching the flanks and rear. Halted three seconds out of contact, every
+		// team goes to an arc round him, ring after ring, each team in a short line facing out, the 100 degrees
+		// ahead of him left open for him to walk out by; the ring breaks up when he has gone 128 from where he
+		// halted. (Before: one wedge of eight, a file, then arcs round his back for everyone else, a crowd with no
+		// front: the user's "what on ground formation should the marines take")
+		int t = k / 4, j = k % 4, teams = (n + 3) / 4;
+		int cols = clamp(int(ceil(sqrt(teams))), 1, 6);
+		int c = t % cols, row = t / cols;
+		double colOff = cols % 2 ? ((c + 1) / 2) * (c % 2 ? 1.0 : -1.0) : (c / 2 + 0.5) * (c % 2 ? 1.0 : -1.0);      // (0, +1, -1, +2 .. or +-0.5, +-1.5)
+		double tside = t % 2 ? -1 : 1;
+		vector2 fw = Actor.AngleToVector(heading, 1), lf = Actor.AngleToVector(heading + 90, 1);
+		if(drill != 0 && foes.Size() > 0 && row < 2)
 		{
-			// a big squad (more than the wedge and a short file): the rest stand in arcs round the back of the
-			// wedge, 68 units apart, ring after ring 72 out, facing out over the rear -- a compact group round him
-			// rather than a column trailing far behind (which had its tail running to and fro along his path)
-			int j = k - ARM * 2;
-			double r = 200 + STANDOFF, cnt = 1;
-			for(int g = 0; g < 40; g++)
+			vector2 ctr = (0, 0); int fc = 0;
+			for(int i = 0; i < foes.Size(); i++) if(foes[i]) { ctr += foes[i].pos.xy; fc++; }
+			if(fc > 0)
 			{
-				cnt = max(1, int(r * (220.0 / 57.2958) / 68));
-				if(j < cnt) break;
-				j -= int(cnt); r += 72;
+				double eb = atan2(ctr.y / fc - leader.pos.y, ctr.x / fc - leader.pos.x);
+				vector2 ef = Actor.AngleToVector(eb, 1), el = Actor.AngleToVector(eb + 90, 1);
+				int q = (c + row * cols) * 4 + j;                 // (his place along the line: out from the leader, a side each in turn)
+				spot = leader.pos.xy + el * ((q % 2 ? -1 : 1) * (110 + (q / 2) * 72.0)) - ef * 24;
+				face = eb;
+				if(!OpenGround(spot)) spot = TrailPoint(STANDOFF + 60 + q * 36);
+				return;
 			}
-			double a = ringHeading + 180 - 110 + 220.0 * (j + 0.5) / cnt;
-			spot = leader.pos.xy + Actor.AngleToVector(a, r) + lead * 10;
+		}
+		if(ringOn && drill == 0)
+		{
+			double r = STANDOFF + 150; int idx = t, cnt = 1;
+			for(int g = 0; g < 12; g++)
+			{
+				cnt = max(2, int(r * (260.0 / 57.2958) / 200));
+				if(idx < cnt) break;
+				idx -= cnt; r += 170;
+			}
+			double a = haltHead + 50 + 260.0 * (idx + 0.5) / cnt;
+			vector2 o = Actor.AngleToVector(a, 1), tg = (-o.y, o.x);
+			spot = haltAt + o * r + tg * ((j - 1.5) * 60);
 			face = a;
-			if(!Open(spot)) spot = TrailPoint(r + j * 40);          // in a wall: down his path, each man his own distance
+			if(!OpenGround(spot)) spot = TrailPoint(STANDOFF + 60 + k * 36);
 			return;
 		}
-		if(k < ARM * 2)
-		{
-			int r = k / 2 + 1;
-			double side = (k % 2 == 0) ? 1 : -1;        // left arm first, then right
-			back = STANDOFF + r * INTERVAL * 0.72; lat = r * INTERVAL * 0.70 * side;
-			face = heading + 40 * side;
-		}
-		else
-		{
-			back = STANDOFF + (ARM - 1 + (k - ARM * 2)) * INTERVAL * 0.72 + INTERVAL * 0.5; lat = 0;
-			face = heading;
-		}
-		if(last) face = heading + 180;
-		vector2 fw = Actor.AngleToVector(heading, 1), lf = Actor.AngleToVector(heading + 90, 1);
+		double back = STANDOFF + 80 + row * 200.0 + abs(colOff) * 80, lat = colOff * 260;
+		if(j == 1) { back += 70; lat += 70; face = heading + 35; }
+		else if(j == 2) { back += 70; lat -= 70; face = heading - 35; }
+		else if(j == 3) { back += 140; lat += 140 * tside; face = heading + 60 * tside; }
+		else face = heading;
+		if(colOff != 0 && j != 0) face = heading + (colOff > 0 ? 55 : -55);      // (a flank column's men watch its flank)
+		if(row == (teams - 1) / cols && j == 3 && n > 4) face = heading + 180;       // (the last rank's last men, the rear)
 		spot = leader.pos.xy - fw * back + lf * lat + lead * 10;             // keeping pace: where he'll be shortly
-		if(!Open(spot)) spot = TrailPoint(back + abs(lat) * 0.5);   // his slot is in a wall: on the path instead
+		if(!OpenGround(spot)) spot = TrailPoint(STANDOFF + 60 + k * 36);   // his slot is in a wall: on the path instead, each man his own distance down it
 	}
 }
 

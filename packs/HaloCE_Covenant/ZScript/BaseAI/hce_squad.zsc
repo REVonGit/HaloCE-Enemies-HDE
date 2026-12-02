@@ -378,6 +378,7 @@ mixin class HCE_SquadCode
 		bool lift = HCE_IsLift(sec);
 		double r = 0;
 		for(int i = 0; i < squad.Size(); i++) r = max(r, squad[i].radius);
+		if(HCE_MountedOrders.TakePosition(squad, pl, at, z, r)) return;      // (with vehicles in it: theirs, and the squad in files off it)
 		double gap = r * 2.2;
 		Array<double> sx, sy; Array<bool> onLift;
 		for(int ring = 0; ring <= 8 && sx.Size() < squad.Size() * 3; ring++)
@@ -2013,4 +2014,92 @@ class HCE_Breach : Thinker
 class HCE_SilentTeleportFog : TeleportFog
 {
 	override void PostBeginPlay() {}   // (TeleportFog's own sounds misc/teleport)
+}
+
+// (a class of its own: the enemy class's own hce_hulls and hce_formation hide those classes' names from a static of its own)
+class HCE_MountedOrders play
+{
+	// a way a man can walk from a to b over open ground: in the map all the way, no step of more than 24 between one
+	// 40 of it and the next (a cliff's foot, a ledge), headroom over it. Rolling ground is no bar to it, as it is to
+	// HCE_WayBlocked, which wants the whole way on the level of its start.
+	static bool Walkable(vector2 a, vector2 b)
+	{
+		vector2 d = b - a; double l = d.Length(); int n = max(1, int(l / 40));
+		Sector s0 = level.PointInSector(a); double zp = s0.floorplane.ZatPoint(a);
+		for(int i = 1; i <= n; i++)
+		{
+			vector2 q = a + d * (double(i) / n);
+			Sector sc = level.PointInSector(q); double zq = sc.floorplane.ZatPoint(q);
+			if(!level.IsPointInLevel((q, zq + 1)) || abs(zq - zp) > 24 || sc.ceilingplane.ZatPoint(q) - zq < 60) return false;
+			zp = zq;
+		}
+		return true;
+	}
+	// "take position" with vehicles in it (the player riding one, or Marines of the squad): the place pointed at is
+	// the vehicles', and the way to it: they go to it in column down the line from where they are, the first on the
+	// point and each after 420 behind, and those on foot stand off it in the escort's files (HCE_Formation.EscortSpot),
+	// down both sides of that line from abreast of the point back, the nearest file a hull's half-width and 150 out,
+	// faced outboard. Nobody on foot is given a place on the line, ahead of the point or behind it, so a vehicle has
+	// the whole of it to come and go at speed. All of them were packed in rings round the point, shoulder to shoulder,
+	// the vehicles sent to the same rings: the user's "marines aren't respecting the formation when given an order to
+	// take position. they really should be giving vehicles enough space to move at full speed". False with no vehicle
+	// in it, or HDE-Maps not there to tell their hulls: the rings then.
+	static bool TakePosition(Array<HaloDoom_EnemyBase> squad, PlayerPawn pl, vector2 at, double z, double r)
+	{
+		let hulls = HCE_Hulls.Get();
+		if(!hulls || hulls.Count() == 0) return false;
+		int ph = hulls.Holding(pl.pos.xy, pl.pos.z);
+		Array<int> vh; Array<HaloDoom_EnemyBase> foot, mounted; Array<int> mh;
+		if(ph >= 0) vh.Push(ph);
+		for(int i = 0; i < squad.Size(); i++)
+		{
+			let m = squad[i];
+			if(!m.hce_ride) { foot.Push(m); continue; }
+			int h = hulls.Holding(m.pos.xy, m.pos.z);
+			mounted.Push(m); mh.Push(h);
+			if(h >= 0 && vh.Find(h) == vh.Size()) vh.Push(h);
+		}
+		if(vh.Size() == 0) return false;
+		// (the line: from the player's vehicle, or the nearest of them, to the point)
+		int lead = vh[0];
+		if(ph < 0) for(int i = 1; i < vh.Size(); i++) if(((hulls.hx[vh[i]], hulls.hy[vh[i]]) - at).Length() < ((hulls.hx[lead], hulls.hy[lead]) - at).Length()) lead = vh[i];
+		vector2 fw = at - (hulls.hx[lead], hulls.hy[lead]); double fl = fw.Length();
+		fw = fl > 64 ? fw / fl : (hulls.hc[lead], hulls.hs[lead]);
+		vector2 lf = (-fw.y, fw.x); double hd = atan2(fw.y, fw.x);
+		// (the vehicles: the player's first, then the nearer the point the further up the column)
+		Array<int> col; if(ph >= 0) col.Push(ph);
+		while(col.Size() < vh.Size())
+		{
+			int best = -1;
+			for(int i = 0; i < vh.Size(); i++)
+			{
+				if(col.Find(vh[i]) != col.Size()) continue;
+				if(best < 0 || ((hulls.hx[vh[i]], hulls.hy[vh[i]]) - at).Length() < ((hulls.hx[best], hulls.hy[best]) - at).Length()) best = vh[i];
+			}
+			col.Push(best);
+		}
+		double wide = 0;
+		for(int i = 0; i < vh.Size(); i++) wide = max(wide, hulls.hw[vh[i]]);
+		for(int i = 0; i < mounted.Size(); i++)
+		{
+			int k = col.Find(mh[i]); if(k == col.Size()) k = 0;
+			mounted[i].HCE_HoldSpot(at - fw * (k * 420.0), hd);
+		}
+		// (those on foot: file by file out from the line, rank by rank back from the point, a side each in turn; each
+		// place in turn to the nearest still without one)
+		Array<HaloDoom_EnemyBase> left; left.Copy(foot);
+		int files = clamp((foot.Size() + 19) / 20, 1, 5);
+		for(int j = 0; left.Size() > 0 && j < 1200; j++)
+		{
+			int side = j % 2 ? -1 : 1, q = j / 2, f2 = q % files, row = q / files;
+			vector2 p = at - fw * (row * 88.0 + (f2 % 2) * 44.0) + lf * side * (wide + r + 150 + f2 * 80.0);
+			double pz = HaloDoom_EnemyBase.HCE_FloorAt(p.x, p.y, z + 64);
+			if(!level.IsPointInLevel((p, pz + 1)) || !HaloDoom_EnemyBase.HCE_SpotFits(p, r, pz) || !Walkable(at - fw * (row * 88.0 + (f2 % 2) * 44.0), p)) continue;      // (and a way to it a man can walk from the line abreast of it)
+			int best = 0;
+			for(int i = 1; i < left.Size(); i++) if((left[i].pos.xy - p).Length() < (left[best].pos.xy - p).Length()) best = i;
+			left[best].HCE_HoldSpot(p, hd + side * 90);
+			left.Delete(best);
+		}
+		return true;
+	}
 }

@@ -550,29 +550,30 @@ mixin class HCE_SquadCode
 			if(hce_navVia != (0, 0) && gd > 40 && d > 160) { dv = hce_navVia - pos.xy; if(dv.Length() < 32) hce_navVia = (0, 0); else gd = max(gd, dv.Length() + 41); }   // (a trail point is off his place: he keeps walking)
 			// walk to his place once he's well off it (64), and on until he's on it (20): no stop-start at its edge
 			// with the player on the move he keeps pace in his place rather than stopping on it and starting again
-			double pv = p.vel.xy.Length();
+			vector2 pvel = hce_formation.lv;      // (his vehicle's going while he rides: HCE_Formation)
+			double pv = pvel.Length();
 			bool pMoving = pv > 1.5;
-			if(!pMoving && (d <= 72 || gd < 20)) { hce_fmWalking = false; hce_fmHurry = false; }
+			if(!pMoving && ((d <= 72 && !hce_formation.escort) || gd < 20)) { hce_fmWalking = false; hce_fmHurry = false; }
 			else if(!hce_fmWalking && gd > (pMoving ? 32 : 64)) { hce_fmWalking = true; hce_fmStuck = 0; }
 			// blocked by the men round him or by the ground: he settles where he is until the player moves on
 			if(hce_fmWalking) hce_fmStuck = HCE_OnMovingLift() ? 0 : (pos.xy - hce_fmLastPos).Length() < 1.0 ? hce_fmStuck + 1 : max(0, hce_fmStuck - 1);   // riding a lift isn't being stuck
 			hce_fmLastPos = pos.xy;
-			if(hce_fmWalking && !pMoving && (hce_fmStuck > 14 && gd < 110 || hce_fmStuck > 45))
+			if(hce_fmWalking && !pMoving && (hce_fmStuck > 14 && gd < 110 || (hce_fmStuck > 45 && !hce_formation.escort)))      // (escorting his vehicle, not wherever the crowd held him up: on to his file)
 			{
 				hce_fmWalking = false; hce_fmHurry = false; hce_formSpot = pos.xy; hce_fmSettledBy = p.pos.xy; hce_fmSettledZ = pos.z;
 			}
 			if(hce_fmWalking)
 			{
-				bool fast = gd > 160 || d > 500 || p.vel.xy.Length() > hce_walkSpeed * 1.2;
+				bool fast = gd > 160 || d > 500 || pv > hce_walkSpeed * 1.2;
 				if(fast) hce_fmHurry = true;
-				else if(gd < 96 && d < 400 && p.vel.xy.Length() < hce_walkSpeed * 0.8) hce_fmHurry = false;   // runs on until nearly there
+				else if(gd < 96 && d < 400 && pv < hce_walkSpeed * 0.8) hce_fmHurry = false;   // runs on until nearly there
 				double spd = hce_fmHurry ? hce_runSpeed : hce_walkSpeed;
 				double mang = atan2(dv.y, dv.x);
 				if(pMoving && gd < 48)
 				{
 					// in his place and the player walking: his pace and his way, eased back onto the slot
 					spd = clamp(pv * (0.85 + gd / 160), 1, hce_runSpeed);
-					vector2 want = p.vel.xy.Unit() * pv + dv * 0.15;
+					vector2 want = pvel.Unit() * pv + dv * 0.15;
 					mang = atan2(want.y, want.x);
 				}
 				HCE_Move(mang, spd);
@@ -1228,7 +1229,21 @@ class HCE_Formation : Thinker
 		}
 		FightTick();
 		PostTick();
+		// (his going: his vehicle's while he rides one. Sat in it he does not move of himself, and every rule here that
+		// asks whether he is on the move, to keep pace with him, to lead his slot, to turn the formation after him,
+		// took him for stood still: the squad walked to where he had been and stopped there, in a heap)
 		vector2 v = leader.vel.xy;
+		int rh = -1;
+		if(RideClear() > 0) { if(!hulls) hulls = HCE_Hulls.Get(); rh = hulls.Holding(leader.pos.xy, leader.pos.z); }
+		if(rh >= 0)
+		{
+			v = (hulls.hc[rh], hulls.hs[rh]) * hulls.hv[rh];
+			double hd = atan2(hulls.hs[rh], hulls.hc[rh]), dh = Actor.DeltaAngle(escHead, hd);
+			if(!escHeadSet || abs(dh) > 100) { escHead = hd; escHeadSet = true; }      // (turned right about: the files change ends, not wheel round it)
+			else escHead += clamp(dh * 0.06, -2.5, 2.5);
+		}
+		else escHeadSet = false;
+		lv = v;
 		if(v.Length() > 1.5) heading += Actor.DeltaAngle(heading, atan2(v.y, v.x)) * 0.12;   // the way he's going
 		lead += (v - lead) * 0.08;
 		ringHeading += Actor.DeltaAngle(ringHeading, heading) * 0.025;
@@ -1541,6 +1556,13 @@ class HCE_Formation : Thinker
 		return a - Actor.AngleToVector(heading, dist);
 	}
 
+	bool Walled(vector2 p)
+	{
+		vector2 d = p - leader.pos.xy; double l = d.Length();
+		if(l < 1) return false;
+		FLineTraceData tr;
+		return leader.LineTrace(atan2(d.y, d.x), l + 24, 0, TRF_THRUACTORS | TRF_THRUHITSCAN, leader.height * 0.5, data: tr);
+	}
 	// reachable from the leader on his level: no wall between, no big step up or down
 	bool Open(vector2 p)
 	{
@@ -1576,7 +1598,7 @@ class HCE_Formation : Thinker
 		if(hulls.Count() > 0 && m && !m.FindInventory("HDEMP_MarineBoarding"))
 		{
 			double d; vector2 o; [d, o] = hulls.Depth(spot, m.radius, m.pos.z, m.height, 40, 60);
-			if(d > 0 && Open(spot + o * d)) spot += o * d;
+			if(d > 0 && (escort ? !Walled(spot + o * d) : Open(spot + o * d))) spot += o * d;
 		}
 	}
 	// ---- round a vehicle the player rides in, as infantry move with a vehicle (FM 7-20 app. D: its crew is "blind to
@@ -1588,6 +1610,7 @@ class HCE_Formation : Thinker
 	// outboard and ahead; halted, straight outboard (the halt's all-round watch); the last rank, the rear.
 	// The hull is HDE-Maps' to tell (HCE_Hulls); without it, the ring round him as before (escort false)
 	bool escort;
+	vector2 lv; double escHead; bool escHeadSet;      // (the leader's going; the way his vehicle's files lie, turned after it steadily)
 	double escWide[2]; int escTic;      // how far out each side's first file walks (left, right): beyond the vehicles that follow his in column
 	void EscortWide(int h)
 	{
@@ -1626,24 +1649,25 @@ class HCE_Formation : Thinker
 		int files = clamp((n + ESC_LEN * 2 - 1) / (ESC_LEN * 2), 1, 5);
 		int j = k / 2, fl = j % files, row = j / files, rows = ((n + 1) / 2 + files - 1) / files;
 		double side = k % 2 ? -1 : 1;
-		vector2 c = (hulls.hx[h], hulls.hy[h]), fw = (hulls.hc[h], hulls.hs[h]), lf = (-fw.y, fw.x);
-		double hd = atan2(fw.y, fw.x);
+		// (the files lie along the way it heads, turned after it steadily so its every swerve doesn't swing them, about
+		// its middle. Not along the track it drove: that doubles back on itself where it has turned about or backed,
+		// and laid both files in one heap on it)
+		if(!escHeadSet) { escHead = atan2(hulls.hs[h], hulls.hc[h]); escHeadSet = true; }
+		vector2 c = (hulls.hx[h], hulls.hy[h]), fw = Actor.AngleToVector(escHead, 1), lf = (-fw.y, fw.x);
+		double hd = escHead;
 		double along = -row * ESC_GAP - (fl % 2) * ESC_GAP * 0.5, lat;
 		EscortWide(h);
 		lat = escWide[side > 0 ? 0 : 1] + m.radius + fl * ESC_FILE;
-		// the files follow its track, as a column does, not swing round with its every turn: a rank's place is beside
-		// the point that far back down the way it came
-		double back = -along;
-		if(back > 1)
-		{
-			vector2 q = TrailPoint(back), d = TrailPoint(max(0, back - 64)) - TrailPoint(back + 64);
-			double dl = d.Length();
-			if(dl > 8) { d /= dl; if(d dot fw < -0.3) d = fw; c = q + (c - leader.pos.xy); fw = d; lf = (-d.y, d.x); hd = atan2(d.y, d.x); along = 0; }
-		}
 		spot = c + fw * along + lf * side * lat + lead * 10;
 		bool moving = lead.Length() > 1;
 		face = row == rows - 1 && rows > 1 ? hd + 180 : hd + side * (moving ? 30 : 90);
-		if(!Open(spot)) spot = TrailPoint(hulls.hl[h] + 120 + row * ESC_GAP + fl * 40);      // (in a wall: down its path behind it)
+		// (a wall between: in close by its side; still one: down its path behind it. Higher or lower ground is no wall:
+		// on a hillside every place off its level was thrown out, and the squad sent down its track in a heap)
+		if(Walled(spot))
+		{
+			spot = c + fw * along + lf * side * (hulls.hw[h] + m.radius + 56);
+			if(Walled(spot)) spot = TrailPoint(hulls.hl[h] + 120 + row * ESC_GAP + fl * 40);
+		}
 		return true;
 	}
 	void SpotRaw(HaloDoom_EnemyBase m, out vector2 spot, out double face)

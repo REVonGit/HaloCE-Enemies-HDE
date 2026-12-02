@@ -3312,7 +3312,12 @@ class HaloDoom_EnemyBase : Actor abstract
 		if(bf && (bf.vel.xy.Length() > 0.5 || (bfe && bfe.hce_moveSpeed > 0.5 && bfe.hce_waitTics <= 0)))
 		{
 			hce_moveSpeed = spd * 0.6;
-			hce_waitedTics++;      // (counted: two walking into each other each thought the other was walking on, and both stood forever)
+			// (counted only against one coming the other way: two walking into each other each thought the other was
+			// walking on, and both stood forever. Counted behind one going his own way too, everyone in a column
+			// stepped aside round the one ahead every second and a half: the user's "marines are jittering randomly
+			// as they walk")
+			double hisWay = bf.vel.xy.Length() > 0.5 ? VectorAngle(bf.vel.x, bf.vel.y) : (bfe ? bfe.hce_moveAngle : bf.angle);
+			if(abs(DeltaAngle(hisWay, AngleTo(bf))) > 110) hce_waitedTics++;
 			HCE_Brake();
 			return false;
 		}

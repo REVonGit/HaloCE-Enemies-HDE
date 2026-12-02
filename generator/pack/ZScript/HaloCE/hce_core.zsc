@@ -615,7 +615,16 @@ class HCE_RideService : Service
 		if(request ~== "end") { e.HCE_RideEnd(intArg != 0); return "1"; }
 		// (its gun in its hand or not: a seat whose hands are the vehicle's, a driver's at the wheel or a gunner's on the
 		// grips, has none; HDE-Maps hides it when one sits there and gives it back as it gets out)
-		if(request ~== "gun") { e.HCE_ShowGun(intArg != 0); if(intArg && e.hce_hasLoadout) e.HCE_LoadoutVisual(e.hce_loadout); e.HCE_ResumeAnim(); return "1"; }
+		if(request ~== "gun")
+		{
+			// (an Elite's gun is part of its body's model, its surfaces 6 to 11, and most Elites have no HCE_ShowGun of
+			// their own: hidden here, and dressed again as it spawned when it is given back)
+			bool elite = e.HCE_RideBody() == 'Elite';
+			if(elite && intArg) e.HCE_DressSurfaces();
+			e.HCE_ShowGun(intArg != 0);
+			if(elite && !intArg) for(int s = 6; s <= 11; s++) e.HCE_HideSurface(s);
+			if(intArg && e.hce_hasLoadout) e.HCE_LoadoutVisual(e.hce_loadout); e.HCE_ResumeAnim(); return "1";
+		}
 		// (the Chief's vehicle orders, HDE-Maps': whether it is one of the player's squad, and a shot from its seat at
 		// its target, back in its seat's animation after)
 		// (its squad order and the place it holds: a Marine at the wheel of one of HDE-Maps' vehicles drives there)

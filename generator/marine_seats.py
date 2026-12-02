@@ -21,6 +21,13 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, os.path
 from iqm import read_iqm, write_iqm
 SRC = os.path.join(os.environ.get('HDE_MAPS', os.path.join(HERE, '..', '..', 'hde-maps')), 'tools', 'cespartan', 'CESpartan')
 BODIES = [os.path.join(HERE, '..', 'packs', 'HaloCE_Marines', 'models', 'hce', b, b + '.iqm') for b in ('Marine', 'MarineArmored', 'MarineODST')]
+# The pack's own Elites too (the user's "You're putting a halo 2 elite in place of a CE when ever the elite gets in the
+# vehicle. Did I tell you to do that?"): HDE-Maps sat Halo 2's Elite in a Covenant vehicle's seat in the pack's Elite's
+# place, because only that one had the seats' animations. Halo CE's Elite is the same biped with a third leg bone (its
+# 'horselink', which keeps its bind against the calf), so the Spartan's seats come over to it as to the Marine, by the
+# same names, and the Elite who climbs in is the one who sits there. Its pelvis is put where the Spartan's is, not
+# moved as the Spartan's moves from its own bind: the Elite stands taller, and so carried sat that much over its seat.
+ELITES = [os.path.join(HERE, '..', 'packs', 'HaloCE_Covenant', 'models', 'hce', b, b + '.iqm') for b in ('Elite', 'EliteSpecial')]
 # the Spartan's own on foot (its walking, standing, crouching, kills and pings): everything else is a seat's
 FOOT = ('stand', 'crouch', 'zstand', 'zcrouch', 'alert', 'h-kill', 's-kill', 's-ping')
 def seat(n): return n.split(':')[0].split(' ')[0] not in FOOT
@@ -48,7 +55,7 @@ def world(joints, frame=None):
     return W
 
 
-def retarget(CJ):
+def retarget(CJ, seated=False):
     HJ, _, HA = read_iqm(SRC + '.iqm')
     hn = [j[0] for j in HJ]
     hmap = [hn.index(j[0]) if j[0] in hn else -1 for j in CJ]
@@ -75,7 +82,7 @@ def retarget(CJ):
                 else: r = qmul(qmul(qmul(W[h][1], qconj(HW[h][1])), C[i]), CW[i][1])
                 R.append(r)
                 lq = r if p < 0 else qmul(qconj(R[p]), r); lq = lq / np.linalg.norm(lq)
-                lt = np.array(t, float) if p >= 0 else W[h][0] - HW[h][0] + CW[i][0]
+                lt = np.array(t, float) if p >= 0 else (W[h][0] if seated else W[h][0] - HW[h][0] + CW[i][0])
                 loc.append((tuple(lt), tuple(lq), (1, 1, 1)))
             fr.append(loc)
         out[name] = fr
@@ -83,10 +90,11 @@ def retarget(CJ):
 
 
 def main():
-    new = None
-    for p in BODIES:
+    new = None; was = None
+    for p in BODIES + ELITES:
         J, M, A = read_iqm(p)
-        if new is None: new = retarget(J); print('retargeted', len(new), 'animations:', ', '.join(sorted(new)))
+        elite = p in ELITES
+        if new is None or elite != was: new = retarget(J, elite); was = elite; print('retargeted', len(new), 'animations:', ', '.join(sorted(new)))
         A = {n: fr for n, fr in A.items() if n.split(':')[0] not in OLD and n not in new}      # (written again each run)
         own = {n.lower() for n in A}
         A.update({n: fr for n, fr in new.items() if n.lower() not in own})      # (the Marine's own kept: its Pelican benches' p-rider*)

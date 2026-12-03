@@ -3892,7 +3892,27 @@ class HaloDoom_EnemyBase : Actor abstract
 	//    the firing and standing states, and the knot held);
 	//  - and one that has come to rest on top of somebody else (a Marine, the player, a foe's flier) slides off him
 	//    sideways, where it had sat on his head, held up in the air by him.
-	vector3 hce_flyApart; int hce_flySlot;
+	vector3 hce_flyApart; int hce_flySlot; double hce_flyOver;
+	// the highest ground within a few body-widths ahead on its way (to its target, else the way it is going), where
+	// that is above its feet; else none (-1e9)
+	double HCE_GroundAhead()
+	{
+		vector2 dir;
+		if(target) dir = level.Vec2Diff(pos.xy, (target.health > 0 && hce_canSee) ? target.pos.xy : hce_lastKnown.xy);
+		else dir = vel.xy;
+		double dl = dir.Length(); if(dl < 1) return -1e9;
+		dir /= dl;
+		double top = -1e9;
+		for(int k = 1; k <= 4; k++)
+		{
+			double r = radius + 24 * k; if(r > dl) break;
+			vector2 q = pos.xy + dir * r;
+			let sq = level.PointInSector(q); if(!sq) continue;
+			double z = sq.floorplane.ZAtPoint(q);
+			if(z > top) top = z;
+		}
+		return top > pos.z - 8 ? top : -1e9;
+	}
 	void HCE_Hover()
 	{
 		if(!hce_flySlot) hce_flySlot = 1 + (int(SpawnPoint.x * 0.37 + SpawnPoint.y * 0.61 + level.maptime * 7 + radius) & 0x7fff) % 5;
@@ -3925,6 +3945,14 @@ class HaloDoom_EnemyBase : Actor abstract
 			}
 		}
 		double want = max(floorz + hce_flyHeight, min(ceilingz - height - 8, (target ? target.pos.z + target.height * 0.6 : pos.z) + layer));
+		// (and over what stands between it and where it is going: a rock or a ledge higher than it is. It held its height
+		// against the face, and the next behind it held theirs above it, a stack of them up the rock: the user's "still
+		// getting drones that are clumped up". It rises over the ground ahead, its height above that ground)
+		hce_flyOver = HCE_GroundAhead();
+		// (its height is its own, set here: the engine's floater pulled it down toward its target's whenever that was within
+		// three times the height between them, and a flier held at a rock face sank back below its top)
+		bINFLOAT = true;
+		if(hce_flyOver > -1e8) want = max(want, min(ceilingz - height - 8, hce_flyOver + 40));
 		vel.z = clamp((want - pos.z) * 0.08, -3, 3) + sin(level.maptime * 6) * 0.15 + clamp(hce_flyApart.z, -1, 1);
 		double al = hce_flyApart.xy.Length();
 		if(al > 0.01)

@@ -11748,6 +11748,10 @@ class HCE_DroneBase : HaloDoom_EnemyBase abstract
 		if(random(0, 70) == 0) hce_altWant = frandom(30, 130);
 		double base = target ? target.pos.z + target.height : floorz + 40;
 		double want = clamp(base + hce_altWant, floorz + 24, ceilingz - height - 6);
+		// (and over a rock or a ledge on its way, higher than it is: HCE_Hover's look ahead. Held at its own height above
+		// its target, a drone kept to the face of a rock between them, the next behind it above it: the user's "still
+		// getting drones that are clumped up")
+		if(hce_flyOver > -1e8) want = max(want, min(ceilingz - height - 6, hce_flyOver + 40));
 		vel.z = clamp((want - pos.z) * 0.07, -4, 4) + sin(level.maptime * 9 + tid * 31) * 0.35;
 	}
 
@@ -11801,6 +11805,19 @@ class HCE_DroneBase : HaloDoom_EnemyBase abstract
 	}
 
 	// ---- perching
+	// another drone perched, or on its way to perch, within two of its widths of this spot of a wall (all of them found
+	// the face nearest them, the same rock, and clung to it one above another: the user's "drones that are clumped up")
+	bool HCE_PerchTaken(vector3 at)
+	{
+		let it = BlockThingsIterator.CreateFromPos(at.x, at.y, at.z, height, radius * 4 + 64, false);
+		while(it.Next())
+		{
+			let o = HCE_DroneBase(it.thing);
+			if(!o || o == self || !o.hce_perch || o.health <= 0) continue;
+			if((o.hce_perchPos.xy - at.xy).Length() < radius * 4 && abs(o.hce_perchPos.z - at.z) < height * 3) return true;
+		}
+		return false;
+	}
 	void HCE_TryPerch()
 	{
 		hce_perchNext = level.maptime + 35 * (target ? random(15, 25) : random(10, 18));
@@ -11810,7 +11827,8 @@ class HCE_DroneBase : HaloDoom_EnemyBase abstract
 		{
 			if(!LineTrace(angle + a, 360, 0, TRF_THRUACTORS | TRF_THRUHITSCAN, height * 0.5, data: lt)) continue;
 			if(lt.HitType != TRACE_HitWall || !lt.HitLine) continue;
-			if(lt.Distance < best) { best = lt.Distance; bestLine = lt.HitLine; bestSide = lt.LineSide; bestHit = lt.HitLocation; }
+			if(lt.Distance >= best || HCE_PerchTaken(lt.HitLocation)) continue;      // (a spot of the wall another drone holds: not that one)
+			best = lt.Distance; bestLine = lt.HitLine; bestSide = lt.LineSide; bestHit = lt.HitLocation;
 		}
 		if(!bestLine) return;
 		vector2 nrm = (bestLine.delta.y, -bestLine.delta.x).Unit();

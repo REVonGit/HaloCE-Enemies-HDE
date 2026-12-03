@@ -4650,6 +4650,11 @@ class HaloDoom_EnemyBase : Actor abstract
 		}
 		// lobbed weapons hold fire under a ceiling too low for the arc
 		if(bHCE_Lobbed && !HCE_LobPossible((class<Actor>)(hce_projectile), height * 0.5 + hce_gunOffset.z, 26)) { hce_sepTics = 35; return; }
+		// a round that drops (the fuel rod, the brute shot) holds fire when its arc can't reach: sight of a sliver of
+		// the target (his head over the lip of a platform) let a Hunter loose a fuel rod that came down on him round
+		// the edge, where nobody could have aimed at him (the user's "hunters seem like they can see through walls when
+		// arching their shots")
+		if(!bHCE_Lobbed && !HCE_ArcOpen((class<Actor>)(hce_projectile))) { hce_sepTics = 20; return; }
 		if(HCE_FriendInFire()) { hce_sepTics = 8; return; }             // a friend in the way: step aside first
 		hce_shotsLeft = random(hce_patShotsMin, max(hce_patShotsMin, hce_patShotsMax));
 		if(level.maptime < hce_suppressUntil) hce_shotsLeft *= 2;          // suppressing: long bursts
@@ -5618,6 +5623,34 @@ class HaloDoom_EnemyBase : Actor abstract
 		double yaw = atan2(d.y, d.x) + frandom(-err, err) * 0.5;
 		shot.vel = (cos(yaw) * cos(th), sin(yaw) * cos(th), sin(th)) * v;
 		shot.angle = yaw; shot.pitch = -th;
+	}
+
+	// Would a dropping round of this class, aimed the way HCE_BallisticAim aims it (no error), reach the target
+	// without striking a ledge, a wall or a ceiling on the way? True for rounds that fly straight.
+	bool HCE_ArcOpen(class<Actor> c)
+	{
+		if(!c || !target) return true;
+		let df = GetDefaultByType(c);
+		if(!df || df.bNOGRAVITY || df is 'HaloFlames' || df.Speed < 1) return true;
+		double v = df.Speed;
+		double g = max(0.01, level.gravity * (CurSector ? CurSector.gravity : 1.0) * df.Gravity * 0.00125);   // (as HCE_BallisticAim has it)
+		vector3 mz = HCE_Muzzle();
+		vector3 from = pos + (0, 0, height * 0.5 + mz.z);
+		vector3 aim = target.pos + (0, 0, target.height * 0.45);
+		for(int k = 0; k < 2; k++)
+		{
+			vector3 d = level.Vec3Diff(from, aim);
+			double t = d.xy.Length() / max(1.0, v * 0.8);
+			aim = target.pos + (target.vel.xy * min(t, 70), target.height * 0.45);
+		}
+		vector3 d = level.Vec3Diff(from, aim);
+		double dx = d.xy.Length(), dz = d.z;
+		if(dx < 48) return true;
+		double v2 = v * v;
+		double disc = v2 * v2 - g * (g * dx * dx + 2 * dz * v2);
+		double th = disc >= 0 ? atan((v2 - sqrt(disc)) / (g * dx)) : 45;
+		double vh = v * cos(th), vz = v * sin(th);
+		return HCE_ArcClear(from, d.xy / dx, vh, vz, g, dx / max(0.1, vh));
 	}
 
 	// Per-tic gravity for a projectile class in a sector (level, sector and class gravity combined); 0.1 for a

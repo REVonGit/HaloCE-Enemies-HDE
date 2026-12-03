@@ -226,9 +226,50 @@ CHIEF_LINES = {'follow me': 'FollowMe', 'hold fire': 'HoldFire', 'open fire': 'O
                'hold position': 'HoldPosition', 'pressbutton': 'PressButton', 'press button': 'PressButton',
                'regroup': 'Regroup', 'reload command': 'Reload', 'reload': 'Reload', 'stack up': 'StackUp',
                'take position there': 'TakePosition', 'take position': 'TakePosition', 'frag and clear': 'FragClear',
-               'get in': 'GetIn', 'get out': 'GetOut', 'take vehicle': 'TakeVehicle'}      # (the vehicle orders: HDE-Maps' vehicles)
+               'get in': 'GetIn', 'get out': 'GetOut', 'take vehicle': 'TakeVehicle',      # (the vehicle orders: HDE-Maps' vehicles)
+               'taking driver': 'TakeDriver', 'take gunner': 'TakeGunner', 'taking passenger': 'TakePassenger'}      # (a seat taken from a Marine in it)
+# takes heard far less often than the rest of their order's (each other take is listed CHIEF_RARE_WEIGHT times over in
+# its $random): (key, file number). 'Taking Driver 7' came as '(Very rare line)'
+CHIEF_RARE = {('TakeDriver', 7)}
+CHIEF_RARE_WEIGHT = 6
 # the 'Medic N' takes the Chief uses when he is calling the corpsman for himself (the others name a Marine)
 CHIEF_MEDIC_SELF = {2, 3, 5}
+
+def write_chief(d):
+    """the Master Chief's squad orders (HCE_SpawnAllHandler.SquadOrder plays them on the player) into the faction tree d:
+    sounds/hce_chief/ and sndinfo.chief"""
+    # the Master Chief's squad orders (HCE_SpawnAllHandler.SquadOrder plays them on the player)
+    os.makedirs(f'{d}/sounds/hce_chief', exist_ok=True)
+    groups = {}
+    for fn in sorted(os.listdir(CHIEF), key=lambda f: [int(t) if t.isdigit() else t.lower() for t in re.split(r'(\d+)', f)]):
+        m = re.fullmatch(r'(.+?) (\d+)\.(mp3|ogg|wav|flac)', fn, re.I)
+        if not m or m.group(1).lower() not in CHIEF_LINES: continue
+        key = CHIEF_LINES[m.group(1).lower()]
+        dst = f'sounds/hce_chief/{key.lower()}_{int(m.group(2))}.ogg'
+        # each take brought to CHIEF_SOURCE_LUFS, then raised CHIEF_GAIN_DB (to about -10 LUFS: as loud as
+        # speech goes without breaking up), a fast limiter holding the peaks under full scale
+        gain = CHIEF_GAIN_DB + CHIEF_SOURCE_LUFS - chief_lufs(f'{CHIEF}/{fn}')
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', f'{CHIEF}/{fn}', '-af',
+                        f'volume={gain:.2f}dB,alimiter=limit=0.97:attack=1:release=30:level=disabled',
+                        '-ac', '1', '-c:a', 'libvorbis', '-q:a', '5', f'{d}/{dst}'], check=True)
+        groups.setdefault(key, []).append(dst)
+    out = ['// the Master Chief\'s squad orders (the Halo CE Squad keys)']
+    for key, files in sorted(groups.items()):
+        ids = [f'HCE/Chief/{key}/{i}' for i in range(len(files))]
+        out += [f'{sid} "{f}"' for sid, f in zip(ids, files)]
+        # (a rare take listed once, the others CHIEF_RARE_WEIGHT times each: it is heard that much less often)
+        nums = [int(re.search(r'_(\d+)\.ogg$', f).group(1)) for f in files]
+        rare = [(key, n) in CHIEF_RARE for n in nums]
+        pick = [sid for sid, r in zip(ids, rare) for _ in range(1 if r or not any(rare) else CHIEF_RARE_WEIGHT)]
+        out.append(f'$random HCE/Chief/{key} {{ {" ".join(pick)} }}')
+        if key == 'Medic':
+            # the Chief asking for a corpsman for himself (the order with his own feet in the crosshair): only
+            # the takes that fit a man calling for his own aid (CHIEF_MEDIC_SELF, by the files' numbers)
+            nums = [int(re.search(r'_(\d+)\.ogg$', f).group(1)) for f in files]
+            own = [sid for sid, n in zip(ids, nums) if n in CHIEF_MEDIC_SELF]
+            if own: out.append(f'$random HCE/Chief/MedicSelf {{ {" ".join(own)} }}')
+    open(f'{d}/sndinfo.chief', 'w').write('\n'.join(out) + '\n')
+
 
 def main():
     """cut pack/ into OUTDIR/core and one OUTDIR/<faction> tree each (OUTDIR is wiped first). In order: every class
@@ -493,34 +534,7 @@ def main():
             # Halo CE's health bar (HaloDoom Evolved's CE HUD art) for the name / health overlay over a Marine
             os.makedirs(f'{d}/graphics/hce/healthbar', exist_ok=True)
             for fn in sorted(os.listdir(HEALTHBAR)): shutil.copy(f'{HEALTHBAR}/{fn}', f'{d}/graphics/hce/healthbar/{fn}')
-        if fac == 'marines' and os.path.isdir(CHIEF):
-            # the Master Chief's squad orders (HCE_SpawnAllHandler.SquadOrder plays them on the player)
-            os.makedirs(f'{d}/sounds/hce_chief', exist_ok=True)
-            groups = {}
-            for fn in sorted(os.listdir(CHIEF), key=lambda f: [int(t) if t.isdigit() else t.lower() for t in re.split(r'(\d+)', f)]):
-                m = re.fullmatch(r'(.+?) (\d+)\.(mp3|ogg|wav|flac)', fn, re.I)
-                if not m or m.group(1).lower() not in CHIEF_LINES: continue
-                key = CHIEF_LINES[m.group(1).lower()]
-                dst = f'sounds/hce_chief/{key.lower()}_{int(m.group(2))}.ogg'
-                # each take brought to CHIEF_SOURCE_LUFS, then raised CHIEF_GAIN_DB (to about -10 LUFS: as loud as
-                # speech goes without breaking up), a fast limiter holding the peaks under full scale
-                gain = CHIEF_GAIN_DB + CHIEF_SOURCE_LUFS - chief_lufs(f'{CHIEF}/{fn}')
-                subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', f'{CHIEF}/{fn}', '-af',
-                                f'volume={gain:.2f}dB,alimiter=limit=0.97:attack=1:release=30:level=disabled',
-                                '-ac', '1', '-c:a', 'libvorbis', '-q:a', '5', f'{d}/{dst}'], check=True)
-                groups.setdefault(key, []).append(dst)
-            out = ['// the Master Chief\'s squad orders (the Halo CE Squad keys)']
-            for key, files in sorted(groups.items()):
-                ids = [f'HCE/Chief/{key}/{i}' for i in range(len(files))]
-                out += [f'{sid} "{f}"' for sid, f in zip(ids, files)]
-                out.append(f'$random HCE/Chief/{key} {{ {" ".join(ids)} }}')
-                if key == 'Medic':
-                    # the Chief asking for a corpsman for himself (the order with his own feet in the crosshair): only
-                    # the takes that fit a man calling for his own aid (CHIEF_MEDIC_SELF, by the files' numbers)
-                    nums = [int(re.search(r'_(\d+)\.ogg$', f).group(1)) for f in files]
-                    own = [sid for sid, n in zip(ids, nums) if n in CHIEF_MEDIC_SELF]
-                    if own: out.append(f'$random HCE/Chief/MedicSelf {{ {" ".join(own)} }}')
-            open(f'{d}/sndinfo.chief', 'w').write('\n'.join(out) + '\n')
+        if fac == 'marines' and os.path.isdir(CHIEF): write_chief(d)
         if fac in STEP_SETS and os.path.exists(f'{STEPS}/index.json'):
             # footsteps: HCE/Step/<set>/<surface>_<walk|run>, one a stride (HaloDoom_EnemyBase.HCE_StepTick)
             idx = json.load(open(f'{STEPS}/index.json'))

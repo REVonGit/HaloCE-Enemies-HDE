@@ -543,8 +543,16 @@ class HaloDoom_EnemyBase : Actor abstract
 	// Fires proj from the barrel's tip (HCE_Muzzle) in the aim direction. The muzzle offset is in body space (unpitched
 	// unless flying), so it is turned into aim space first and Fire3DProjectile's own turn puts it back.
 	// Returns the projectile.
+	vector3 hce_fireFrom; bool hce_fireFromSet;       // (a muzzle given from outside: a Marine riding in one of HDE-Maps' seats)
 	Actor HCE_FireMuzzle(class<Actor> proj, double angleOffset = 0, double pitchOffset = 0)
 	{
+		if(hce_fireFromSet)
+		{
+			let s = Spawn(proj, hce_fireFrom, ALLOW_REPLACE); if(!s) return null;
+			s.target = self; s.angle = angle + angleOffset; s.pitch = pitch + pitchOffset;
+			s.Vel3DFromAngle(s.Speed, s.angle, s.pitch);
+			return s;
+		}
 		vector3 g = HCE_Muzzle();
 		Quat aim = Quat.FromAngles(angle + angleOffset, pitch + pitchOffset, roll);
 		Quat body = Quat.FromAngles(angle, bHCE_Flying ? pitch : 0., roll);
@@ -5000,13 +5008,13 @@ class HaloDoom_EnemyBase : Actor abstract
 		}
 		double err = HCE_ShotError();
 		vector3 mz = HCE_Muzzle();
-		vector3 from = pos + (0, 0, height * 0.5 + mz.z);
+		vector3 from = hce_fireFromSet ? hce_fireFrom : pos + (0, 0, height * 0.5 + mz.z);
 		if(bHCE_Lobbed)
 		{
 			// gravity projectiles: ballistic arc to where the target will be
 			for(int i = 0; i < n; i++)
 			{
-				let g = Spawn(pc, Vec3Angle(hce_gunOffset.x, angle, height * 0.5 + hce_gunOffset.z), ALLOW_REPLACE);
+				let g = Spawn(pc, hce_fireFromSet ? hce_fireFrom : Vec3Angle(hce_gunOffset.x, angle, height * 0.5 + hce_gunOffset.z), ALLOW_REPLACE);
 				if(!g) continue;
 				g.target = self;
 				if(!HCE_LobAt(g, g.pos, 40 + 30 * i + err * 6)) { g.Destroy(); continue; }   // would stick to the ceiling

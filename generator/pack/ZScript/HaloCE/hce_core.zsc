@@ -643,7 +643,12 @@ class HCE_RideService : Service
 		if(request ~== "fire")
 		{
 			if(e.hce_ride != 1 || !e.target || e.target.health <= 0) return "0";
+			// (stringArg "x y z": the gun's muzzle where the vehicle has him sitting, his shots from there. From his
+			// standing muzzle, his body's way in his seat, they came out of the air beside him or inside the vehicle)
+			Array<String> m; stringArg.Split(m, " ");
+			if(m.Size() >= 3) { e.hce_fireFrom = (m[0].ToDouble(), m[1].ToDouble(), m[2].ToDouble()); e.hce_fireFromSet = true; }
 			e.HCE_FireShot();
+			e.hce_fireFromSet = false;
 			return "1";
 		}
 		// (and the seat's animation HDE-Maps' vehicle asks for: Halo 2's, h2_marine_seats.py's, by its name; looping

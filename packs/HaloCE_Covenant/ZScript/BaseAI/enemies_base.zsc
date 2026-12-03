@@ -1440,7 +1440,20 @@ class HaloDoom_EnemyBase : Actor abstract
 			double rel = abs(DeltaAngle(angle, AngleTo(other)));
 			if(rel > fov * 0.5) return false;
 		}
-		return CheckSight(other, SF_IGNOREVISIBILITY | SF_IGNOREWATERBOUNDARY);
+		return CheckSight(other, SF_IGNOREVISIBILITY | SF_IGNOREWATERBOUNDARY) && HCE_BodyInSight(other);
+	}
+	// The engine's sight is any part of the other one from the eyes: the top few units of a player standing back from
+	// the lip of a platform were enough, and a Hunter below put a fuel rod on him over the edge, where he couldn't
+	// see it (the user's "hunters seem like they can see through walls when arching their shots"). Seeing someone
+	// takes his body now: a line from the eyes to his middle that no wall, floor or ceiling cuts.
+	bool HCE_BodyInSight(Actor o)
+	{
+		double ez = height * 0.75;
+		vector3 d = level.Vec3Diff(pos + (0, 0, ez), o.pos + (0, 0, o.height * 0.55));
+		double l = d.Length(); if(l < 8) return true;
+		FLineTraceData lt;
+		LineTrace(VectorAngle(d.x, d.y), l, -asin(clamp(d.z / l, -1., 1.)), TRF_THRUACTORS, ez, data: lt);
+		return lt.HitType == TRACE_HitNone || lt.Distance >= l - 4;
 	}
 
 	// periodic target selection (players, marines, rival factions)

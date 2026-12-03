@@ -3866,10 +3866,65 @@ class HaloDoom_EnemyBase : Actor abstract
 
 	// Flyers' altitude each tic: eases toward the target's chest height (else holds), kept at least hce_flyHeight above the
 	// floor and under the ceiling, with a slight bob. To change the responsiveness, edit the 0.08 gain and the +-3 clamp.
+	// Fliers kept from jamming in the air (the user's "drones, and geists are getting stuck on eachother and other units
+	// leading to several instances of clusters of enemies stuck in the air"). They all made for the one point, their
+	// target at the one height, each solid to the rest: the first stopped against him and the others against it, a
+	// knot hung in the air. Now:
+	//  - a flier and one of its own side pass through each other (CanCollideWith below), so none is ever held by a
+	//    friend, in the air or on the ground under it;
+	//  - each keeps a level of its own, up to 60 over or under the common one by its place in the map's list, so a
+	//    flight comes in layered and not as one ball;
+	//  - each is moved away from any of its own fliers nearer than a body and a half, a little a tic, so those that do
+	//    pass through each other come apart again (moved, not pushed: a push was taken off again by the brakes of
+	//    the firing and standing states, and the knot held);
+	//  - and one that has come to rest on top of somebody else (a Marine, the player, a foe's flier) slides off him
+	//    sideways, where it had sat on his head, held up in the air by him.
+	vector3 hce_flyApart; int hce_flySlot;
 	void HCE_Hover()
 	{
-		double want = max(floorz + hce_flyHeight, min(ceilingz - height - 8, (target ? target.pos.z + target.height * 0.6 : pos.z)));
-		vel.z = clamp((want - pos.z) * 0.08, -3, 3) + sin(level.maptime * 6) * 0.15;
+		if(!hce_flySlot) hce_flySlot = 1 + (int(SpawnPoint.x * 0.37 + SpawnPoint.y * 0.61 + level.maptime * 7 + radius) & 0x7fff) % 5;
+		double layer = (hce_flySlot - 3) * 30.0;
+		if(!((level.maptime + hce_flySlot) & 3))
+		{
+			hce_flyApart = (0, 0, 0);
+			double reach = radius * 3 + 32;
+			let it = BlockThingsIterator.Create(self, reach);
+			while(it.Next())
+			{
+				let a = it.thing;
+				if(a == self || a.health <= 0) continue;
+				let o = HaloDoom_EnemyBase(a);
+				bool kin = o && o.bHCE_Flying && o.hce_team == hce_team && o.bFRIENDLY == bFRIENDLY;
+				if(kin)
+				{
+					vector3 d = pos - o.pos; double dl = d.Length();
+					double need = (radius + o.radius) * 1.5;
+					if(dl >= need) continue;
+					if(dl < 1) d = (cos(hce_flySlot * 72.0), sin(hce_flySlot * 72.0), 0); else d /= dl;
+					hce_flyApart += d * ((need - dl) / need);
+				}
+				else if(a.bSOLID && !a.bTHRUACTORS && abs(pos.z - (a.pos.z + a.height)) < 4 && Distance2D(a) < radius + a.radius)
+				{
+					vector2 d = pos.xy - a.pos.xy; double dl = d.Length();
+					d = dl < 1 ? (cos(hce_flySlot * 72.0), sin(hce_flySlot * 72.0)) : d / dl;
+					hce_flyApart += (d.x, d.y, 0.5) * 1.5;
+				}
+			}
+		}
+		double want = max(floorz + hce_flyHeight, min(ceilingz - height - 8, (target ? target.pos.z + target.height * 0.6 : pos.z) + layer));
+		vel.z = clamp((want - pos.z) * 0.08, -3, 3) + sin(level.maptime * 6) * 0.15 + clamp(hce_flyApart.z, -1, 1);
+		double al = hce_flyApart.xy.Length();
+		if(al > 0.01)
+		{
+			vector2 step = hce_flyApart.xy * (min(al, 1.5) * 2.5 / al);
+			if(!HCE_HazardAt(pos.xy + step)) TryMove(pos.xy + step, 0);
+		}
+	}
+	override bool CanCollideWith(Actor other, bool passive)
+	{
+		let o = HaloDoom_EnemyBase(other);
+		if(o && (bHCE_Flying || o.bHCE_Flying) && health > 0 && o.health > 0 && o.hce_team == hce_team && o.bFRIENDLY == bFRIENDLY && !hce_betrayed && !o.hce_betrayed) return false;
+		return Super.CanCollideWith(other, passive);
 	}
 
 	// ------------------------------------------------------------------

@@ -15,6 +15,13 @@ alias hce_bestiary "openmenu HCE_Bestiary"
 // The rest stay bindable from the console (bind <key> hce_regroup, and so on)
 alias +hce_wheel "event hce_wheel_open"
 alias -hce_wheel "event hce_wheel_close"
+// (and held open straight on one page: movement, combat, vehicle)
+alias +hce_wheel_move "event hce_wheel_open 1"
+alias -hce_wheel_move "event hce_wheel_close"
+alias +hce_wheel_combat "event hce_wheel_open 2"
+alias -hce_wheel_combat "event hce_wheel_close"
+alias +hce_wheel_vehicle "event hce_wheel_open 3"
+alias -hce_wheel_vehicle "event hce_wheel_close"
 alias hce_follow "netevent hce_squad 0"
 alias hce_hold "netevent hce_squad 1"
 alias hce_regroup "netevent hce_squad 2"
@@ -34,6 +41,9 @@ alias hce_getout "netevent hce_squad 15"
 alias hce_takevehicle "netevent hce_squad 16"
 addkeysection "Halo CE Squad" hce_squad
 addmenukey "Squad: order wheel (hold)" +hce_wheel
+addmenukey "Squad: order wheel, Movement page (hold)" +hce_wheel_move
+addmenukey "Squad: order wheel, Combat page (hold)" +hce_wheel_combat
+addmenukey "Squad: order wheel, Vehicle page (hold)" +hce_wheel_vehicle
 addmenukey "Squad: open fire" hce_openfire
 addmenukey "Squad: hold fire" hce_holdfire
 addmenukey "Squad: focus on my target" hce_focus

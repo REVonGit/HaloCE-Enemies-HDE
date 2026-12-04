@@ -8,7 +8,8 @@
 // victim (the Halo 2 beam rifle's fire, HCE_FireBeamRifle, from the Locust's own muzzle). Strafing drags the beam
 // off you; cover breaks it.
 //
-// A machine (HCE_MachineSize): no blood, no flinching, no voice. Killed, it plays the game's own death (it buckles
+// A machine (HCE_MachineSize): no blood, no flinching. Its voice is the Artybug's (REV's lines, the HCE/Artybug set:
+// alerts, pain, deaths, a call on finding a lost foe, and its barrage call as the beam opens). Killed, it plays the game's own death (it buckles
 // and comes down over two and a half seconds) and then blows apart, its hull in pieces.
 //
 // Written by hand (not by build_pack.py): edit it here and in generator/pack/ZScript/HaloCE (repo.json keeps the
@@ -63,6 +64,7 @@ class HCE_LocustBase : HaloDoom_EnemyBase abstract
 	override void HCE_ApplyAnim(Name n, int blend, bool loop)
 	{
 		SetAnimation(n, -1, hce_applyFrame, -1, -1, blend, loop ? SAF_LOOP : 0);
+		if(n == 'fire') HCE_Say('GrenadeThrow', 0.35, 35 * 4);      // the barrage call, as it braces to fire
 	}
 	override void HCE_ResumeAnim()
 	{
@@ -144,6 +146,7 @@ class HCE_Locust : HCE_LocustBase
 		HaloDoom_EnemyBase.HCE_FlyHeight 0;
 		// (a burst: 30 tics of taking aim, then 70 to 105 of beam; 2 to 3 s between)
 		HaloDoom_EnemyBase.HCE_FirePattern 100, 135, 1, 2.00, 3.00, 0;
+		HaloDoom_EnemyBase.HCE_Voices "Artybug";
 		HaloDoom_EnemyBase.HCE_FireSounds "Halo/Weapons/BeamRifle/Laser/Loop", "", "Halo/Weapons/BeamRifle/Laser/LoopEnd", "Halo/Weapons/BeamRifle/Laser/Fire";
 	}
 }

@@ -8,7 +8,7 @@ Source ("Raw Assets/Halo Wars Locust", the game's files as they come out of its 
     locust_damaged_01.ugx   the body (the game's 'locust_01.vis' names it as the model, 156 rigid pieces on 21 bones)
     locust_head_01.ugx      the head, which the game hangs on the body's bone_head_attach as its turret
     idle_01 / walk_01 / beamattack_01 / death_01 .uax     its animations (Granny curves)
-    locus01_df / locus01_xf .ddx     its colour map, and the mask of the shell that takes the player's colour
+    locus01_df / locus01_xf .ddx     its colour map, and the mask of its frame (the armour plates are the rest)
     supplydepot_02_df .ddx           the flat blue of its glowing parts (the body's and the head's second material)
 Written (packs/HaloCE_Covenant/models/hce/Locust; and install() puts the Locust's lumps in the pack where a fresh
 build_pack.py run left them out: MODELDEF, GLDEFS, its class file's include, its editor number, its bestiary lines):
@@ -17,7 +17,7 @@ build_pack.py run left them out: MODELDEF, GLDEFS, its class file's include, its
                             (the game's second-long stride in WALK_FRAMES frames, and on the spot: the game's carries
                             the body forward, here the AI moves it; the ground a stride covers is printed, for the
                             class's walking speed), fire (the beam attack's braced stance), death
-    skins/locust.png        the colour map with the shell in Covenant purple; skins/locust_glow.png
+    skins/locust.png        the colour map, its plates in Covenant purple, its frame gunmetal; skins/locust_glow.png
 The body's third material (the broken faces inside its pieces, shown in the game as they are shot off) is left out.
 
 Halo Wars' axes are x right... of a left-handed set (y up, z forward, its left legs at -x); the IQM's are x forward,
@@ -42,7 +42,7 @@ FILES = [r'art\covenant\vehicle\locust_01\locust_damaged_01.ugx', r'art\covenant
 CLIPS = [('idle', 'idle_01', True), ('walk', 'walk_01', True), ('fire', 'beamattack_01', True), ('death', 'death_01', False)]
 WALK_FRAMES = 20                                         # the stride in two thirds of a second: 2.8 map units a tic
 CB = np.array([[0.0, 0, 1], [-1, 0, 0], [0, 1, 0]])      # Halo Wars (x, y, z) -> IQM (z, -x, y)
-PURPLE = np.array([118.0, 62, 158])                      # the shell (the Covenant's own purple, a Wraith's)
+PURPLE = np.array([138.0, 58, 200])                      # the armour plates' purple
 
 
 def extract(game):
@@ -145,11 +145,12 @@ def skins():
     os.makedirs(os.path.join(OUT, 'skins'), exist_ok=True)
     df = np.asarray(Image.open(os.path.join(RAW, 'locus01_df.ddx')).convert('RGB'), float)
     xf = np.asarray(Image.open(os.path.join(RAW, 'locus01_xf.ddx')).convert('L').resize(df.shape[1::-1], Image.LANCZOS), float)[..., None] / 255.0
-    # the shell: the player's colour in the game, laid over the map's own shading there (its dark blue is the base
-    # the colour goes on); the rest keeps the map's grey, a little toward the Covenant's violet
+    # as the game shows a Covenant Locust (the user's picture of one, "this is how [it] should be colored"): its armour
+    # plates, the map's light grey, in bright Covenant purple, shaded by the map; the frame under them (the mask's
+    # white, the map's dark blue) in dark gunmetal
     lum = df.mean(axis=2, keepdims=True) / 255.0
-    shell = PURPLE * np.clip(0.35 + 2.6 * lum, 0, 1.5)
-    rest = df * np.array([0.90, 0.86, 1.0])
+    rest = PURPLE * np.clip(lum * 1.75, 0, 1.6)
+    shell = np.array([92.0, 96, 108]) * np.clip(0.25 + 2.4 * lum, 0, 1.4)
     Image.fromarray(np.clip(rest * (1 - xf) + shell * xf, 0, 255).astype(np.uint8)).save(os.path.join(OUT, 'skins', 'locust.png'))
     Image.open(os.path.join(RAW, 'supplydepot_02_df.ddx')).convert('RGB').save(os.path.join(OUT, 'skins', 'locust_glow.png'))
 
@@ -201,7 +202,7 @@ def build():
 PACK = os.path.join(HERE, '..', 'packs', 'HaloCE_Covenant')
 MODELDEF = '// the Locust (generator/locust_hw.py): surfaces 0 hull, 1 legs, 2 head, 3 its glowing parts\nModel HCE_Locust\n{\n\tPath "models/hce/Locust"\n\tModel 0 "Locust.iqm"\n\tSurfaceSkin 0 0 "skins/locust.png"\n\tSurfaceSkin 0 1 "skins/locust.png"\n\tSurfaceSkin 0 2 "skins/locust.png"\n\tSurfaceSkin 0 3 "skins/locust_glow.png"\n\tScale 1.0 1.0 1.2\n\tUseActorPitch\n\tUseActorRoll\n\tBaseFrame\n\tFrameIndex HCEM A 0 0\n}\n\nModel HCE_BossArachnotronLocust\n{\n\tPath "models/hce/Locust"\n\tModel 0 "Locust.iqm"\n\tSurfaceSkin 0 0 "skins/locust.png"\n\tSurfaceSkin 0 1 "skins/locust.png"\n\tSurfaceSkin 0 2 "skins/locust.png"\n\tSurfaceSkin 0 3 "skins/locust_glow.png"\n\tScale 1.0 1.0 1.2\n\tUseActorPitch\n\tUseActorRoll\n\tBaseFrame\n\tFrameIndex HCEM A 0 0\n}\n'
 GLDEFS = '// the Locust\'s skins: the pack\'s dissolve shader (a hardlight kill), its glowing parts drawn bright\nmaterial texture "models/hce/Locust/skins/locust.png"\n{\n\tshader "shaders/hce_derez.fp"\n\tbrightmap "models/hce/brightmap_none.png"\n}\nmaterial texture "models/hce/Locust/skins/locust_glow.png"\n{\n\tshader "shaders/hce_derez.fp"\n\tbrightmap "models/hce/brightmap_full.png"\n}\n'
-BESTIARY = ['E\tHCE_Locust\tCovenant\tLocust\tLocust\tHU00\t-\t30509\tFocus Beam', "L\tLocust\tShua'ee-pattern Locust. A Covenant walker built for mining and turned on fortifications: four legs, a small hull, and a long head that throws a focused plasma beam. It is slow and keeps its distance. The beam takes a moment to find you and burns hotter the longer it holds, so keep moving or put a wall in its way; the walker itself takes a great deal of fire before it buckles and blows apart."]
+BESTIARY = ['E\tHCE_Locust\tCovenant\tLocust\tLocust\tHU00\tLocust\t30509\tFocus Beam', "L\tLocust\tShua'ee-pattern Locust. A Covenant walker built for mining and turned on fortifications: four legs, a small hull, and a long head that throws a focused plasma beam. It is slow and keeps its distance. The beam takes a moment to find you and burns hotter the longer it holds, so keep moving or put a wall in its way; the walker itself takes a great deal of fire before it buckles and blows apart."]
 def install():
     """the Locust's lumps in the Covenant pack, for a pack build_pack.py has just written afresh (it knows nothing
     of the Locust): its MODELDEF and GLDEFS, its class file (generator/pack's copy) and the include for it, its

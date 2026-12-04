@@ -8401,7 +8401,7 @@ class HaloDoom_EnemyBase : Actor abstract
 	// (a passenger seat's idle a Marine holds his gun in: his own stance's copy of it, 'ride <stance> <clip>', which the
 	// packs' generator/marine_seats.py makes for these clips and every stance his body has; the user's "fix the npc
 	// weapon holding stances for passenger seats")
-	static const String HCE_RIDE_HELD[] = { "warthog_p:rifle:idle", "mongoose_p:ce:idle", "pelican_p_l05:rifle:idle", "scorpionLF rifle idle" };
+	static const String HCE_RIDE_HELD[] = { "warthog_p:rifle:idle", "pelican_p_l05:rifle:idle", "scorpionLF rifle idle" };      // (not the Mongoose's: one hand holds on)
 	void HCE_RideAnim(Name n, bool loop)
 	{
 		String cls = GetClassName();

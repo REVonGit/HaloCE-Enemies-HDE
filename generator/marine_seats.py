@@ -169,9 +169,11 @@ def retarget(CJ, seated=False):
 
 
 # the passenger seats' idles a Marine is given with his gun in his hands (HDE-Maps' vehicles' SeatAnim for a rider with
-# no weapon of a player's: the Warthog's, the Mongoose's, the troop Warthog's benches', the Scorpion's sides').
+# no weapon of a player's: the Warthog's, the troop Warthog's benches', the Scorpion's sides').
 # HaloDoom_EnemyBase.HCE_RideAnim has the same list
-HELD = ['warthog_p:rifle:idle', 'mongoose_p:ce:idle', 'pelican_p_l05:rifle:idle', 'scorpionLF rifle idle']
+# (not the Mongoose's: its passenger holds on with one hand and fires with the other, the user's "the one handed firing
+# stance was fine for the mongoose")
+HELD = ['warthog_p:rifle:idle', 'pelican_p_l05:rifle:idle', 'scorpionLF rifle idle']
 ARMS = ['bip01 %s %s' % (sd, b) for sd in 'lr' for b in ('clavicle', 'upperarm', 'forearm', 'hand')]
 
 

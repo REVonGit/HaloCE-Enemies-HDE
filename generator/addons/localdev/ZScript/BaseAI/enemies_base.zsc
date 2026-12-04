@@ -3720,47 +3720,64 @@ class HaloDoom_EnemyBase : Actor abstract
 		return true;
 	}
 
-	// Halo 2's Rangers (bHCE_Jetpack): now and then in a fight, with the enemy in sight, a Ranger fires its jump pack
-	// and lifts onto higher ground near by (a ledge, a crate, a balcony with room to stand) or, with none, hops
-	// aside to a fresh spot at fighting range; it burns on the way up and drifts down on the pack, firing
-	// (HCE_JumpTick). Spots are tried at random around it: open floor that isn't a damaging one, with headroom,
-	// no wall in the way at the height of the hop and not too close to the enemy.
-	int hce_jetCool, hce_jetBurn;
-	// A Ranger's jump-pack hop: a 3% roll a tic with the enemy in sight, then 80-160 tics of cooldown. Picks the best of 14
-	// random spots 96-320 off (higher ground scores best, never within 160 of the enemy) and launches. True: airborne.
-	// To change the chance, edit the 0.03 roll; the cooldown, random(80, 160); the spot limits, the loop's checks.
+	// Halo 2's Rangers and the jump-pack Brutes (bHCE_Jetpack): in a fight they fly. A jump is a real one, 110 to 190
+	// units up where the sky or the roof lets it and 200 to 640 along, over what stands lower than its arc (the user's
+	// "the jetpack elites and jetpack brutes don't seem to possess any sort of jumping or flying behavior": they hopped,
+	// 40 units up and a few steps along every five seconds or so, which on open ground read as nothing):
+	//  - onto higher ground near by (a ledge, a crate, a balcony with room to stand), or aside to a fresh spot;
+	//  - in on an enemy out of reach or out of sight (toward him: the nearer spots score);
+	//  - out from under fire: hurt since its last look, it is off at once, half the time;
+	//  - an Elite hangs at the top on its pack for a second or two, firing, and comes down slowly, firing still;
+	//    a Brute comes straight down fast and near its enemy, as Halo 3's do, to get at him.
+	// Spots are tried at random around it: open floor that isn't a damaging one, with headroom, no wall in the way at
+	// the height of the arc, and not on top of the enemy.
+	int hce_jetCool, hce_jetBurn, hce_jetHover, hce_jetHp; double hce_jetFall;
+	// A jump: a 3% roll a tic (6% with the enemy out of reach or sight; one roll of 50% when just hurt), then 70-130
+	// tics of cooldown (a Brute 60-110). Picks the best of 16 random spots and launches. True: airborne.
+	// To change the chance, edit the rolls; the cooldown, the random(); the spot limits, the loop's checks.
 	virtual bool HCE_TryJet(double dist)
 	{
-		if(!target || !hce_canSee || hce_jetCool > level.maptime) return false;
+		if(!target || hce_jetCool > level.maptime) return false;
 		if(pos.z > floorz + 1 || hce_animLock > 0 || waterlevel >= 2 || hce_jumpState > 0) return false;
-		if(frandom[HCEJet](0, 1) > 0.03) return false;
-		hce_jetCool = level.maptime + random[HCEJet](80, 160);
-		vector2 best = pos.xy; double bestScore = -1, bestRise = 0, bestR = 0, bestA = 0;
-		for(int i = 0; i < 14; i++)
+		bool hurt = hce_jetHp > 0 && health < hce_jetHp; hce_jetHp = health;
+		bool far = !hce_canSee || dist > max(hce_rangeMax, 256);
+		if(!(hurt && frandom[HCEJet](0, 1) < 0.5) && frandom[HCEJet](0, 1) > (far ? 0.06 : 0.03)) return false;
+		String cn = GetClassName(); bool brute = cn.IndexOf("Brute") >= 0;
+		hce_jetCool = level.maptime + (brute ? random[HCEJet](60, 110) : random[HCEJet](70, 130));
+		vector2 best = pos.xy; double bestScore = -1, bestRise = 0, bestR = 0, bestA = 0, bestLift = 0;
+		double near = brute ? 96 : 160;
+		for(int i = 0; i < 16; i++)
 		{
-			double a = frandom[HCEJet](0, 360), r = frandom[HCEJet](96, 320);
+			double a = frandom[HCEJet](0, 360), r = frandom[HCEJet](200, 640);
+			// (in on him, or onto him for a Brute: half the tries are toward him)
+			if((far || brute) && (i & 1)) a = AngleTo(target) + frandom[HCEJet](-35, 35);
 			vector2 p = pos.xy + AngleToVector(a, r);
 			let sec = level.PointInSector(p);
 			if(!sec || sec.damageamount > 0) continue;
-			double fz = HCE_FloorAt(p.x, p.y, pos.z + 192), cz = HCE_CeilAt(p.x, p.y, fz, height + 8);
+			double fz = HCE_FloorAt(p.x, p.y, pos.z + 256), cz = HCE_CeilAt(p.x, p.y, fz, height + 8);
 			double rise = fz - pos.z;
-			if(rise > 192 || rise < -48 || cz - fz < height + 8) continue;
-			double apex = max(rise, 0) + 40;
-			if(ceilingz - pos.z < apex + height) continue;
+			if(rise > 256 || rise < -96 || cz - fz < height + 8) continue;
+			double room = min(ceilingz, cz) - pos.z - height - 16 - max(rise, 0);
+			if(room < 40) continue;
+			double lift = min(room, frandom[HCEJet](110, 190));
 			FLineTraceData tr;
-			if(LineTrace(a, r + radius, 0, TRF_THRUACTORS | TRF_THRUHITSCAN, max(rise, 0) + height * 0.9, data: tr)) continue;
-			if(LineTrace(a, r + radius, 0, TRF_THRUACTORS | TRF_THRUHITSCAN, max(rise, 0) + 4, data: tr)) continue;
+			if(LineTrace(a, r + radius, 0, TRF_THRUACTORS | TRF_THRUHITSCAN, max(rise, 0) + lift * 0.75 + height * 0.9, data: tr)) continue;
+			if(LineTrace(a, r + radius, 0, TRF_THRUACTORS | TRF_THRUHITSCAN, max(rise, 0) + lift * 0.75, data: tr)) continue;
 			double td = (target.pos.xy - p).Length();
-			if(td < 160 || td > max(hce_rangeMax, 256) * 1.3) continue;
+			if(td < near || (!far && td > max(hce_rangeMax, 256) * 1.3)) continue;
 			double score = (rise > 24 ? 100 + rise : 0) + frandom[HCEJet](0, 60);
-			if(score > bestScore) { bestScore = score; best = p; bestRise = rise; bestR = r; bestA = a; }
+			if(far || brute) score += (dist - td) * (brute ? 0.5 : 0.35);      // (closing on him)
+			if(hurt && !brute) score += min(r, 400) * 0.2;                    // (well away from where it was hit)
+			if(score > bestScore) { bestScore = score; best = p; bestRise = rise; bestR = r; bestA = a; bestLift = lift; }
 		}
 		if(bestScore < 0) return false;
 		double g = max(0.1, GetGravity());
-		double apex = max(bestRise, 0) + 40;
+		double apex = max(bestRise, 0) + bestLift;
 		double vz = sqrt(2 * g * apex);
-		double t = vz / g + (apex - bestRise) / 2.5 + 4;          // up, then down on the pack at about 2.5 a tic
-		hce_jumpVel = AngleToVector(bestA, clamp(bestR / t, 2, 14));
+		hce_jetFall = brute ? 7.0 : 3.5;
+		hce_jetHover = brute ? 0 : random[HCEJet](25, 60);
+		double t = vz / g + (apex - bestRise) / hce_jetFall + hce_jetHover * 0.5 + 4;      // up, then down on the pack
+		hce_jumpVel = AngleToVector(bestA, clamp(bestR / t, 2, 16));
 		vel = (hce_jumpVel, vz);
 		hce_jumpState = 1; hce_jumpTics = 0; hce_jumpCooldown = level.maptime + 20;
 		hce_jetBurn = int(vz / g) + 6;
@@ -3823,17 +3840,21 @@ class HaloDoom_EnemyBase : Actor abstract
 		hce_jumpTics++;
 		if(bHCE_Jetpack && hce_jetBurn > 0)
 		{
-			// burning: the climb, then a slow drift down on the pack, driven on toward the spot all the way
-			if(vel.z < 0) vel.z = max(vel.z, -2.5);
+			// burning: the climb; at its top an Elite hangs on the pack a while (hce_jetHover), drifting on at half its
+			// pace; then down on the pack (hce_jetFall a tic: an Elite slowly, a Brute fast), driven on toward the spot
+			double fall = hce_jetFall > 0 ? hce_jetFall : 2.5;
+			bool hang = vel.z <= 0 && hce_jetHover > 0 && pos.z > floorz + 24;
+			if(hang) { hce_jetHover--; vel.z = sin(level.maptime * 12) * 0.3 + GetGravity(); }      // (the engine takes its gravity off again)
+			else if(vel.z < 0) vel.z = max(vel.z, -fall);
 			HCE_JetExhaust();
-			if(vel.z <= 0 && pos.z > floorz + 1) vel.xy = hce_jumpVel;
+			if(vel.z <= 0.5 && pos.z > floorz + 1) vel.xy = hang ? hce_jumpVel * 0.5 : hce_jumpVel;
 			if(pos.z <= floorz + 0.5 && vel.z <= 0) HCE_JetStop();
 			if(target && hce_canSee && hce_projectile != 'None') HCE_UpdateFiring(Distance2D(target));
 		}
 		if(hce_jumpTics < 25 && vel.z > -3) vel.xy = hce_jumpVel;   // keep driving forward until it is over the edge
 		if(target) HCE_FaceTarget(0.5);
 		bool grounded = pos.z <= floorz + 0.5 && vel.z <= 0;
-		if((grounded && hce_jumpTics > 2) || hce_jumpTics > (bHCE_Jetpack ? 140 : 70))
+		if((grounded && hce_jumpTics > 2) || hce_jumpTics > (bHCE_Jetpack ? 240 : 70))
 		{
 			HCE_JetStop();
 			hce_jumpState = 0;

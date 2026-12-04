@@ -78,7 +78,30 @@ class HCE_LocustBase : HaloDoom_EnemyBase abstract
 	override int HCE_MachineWreckAfter() { return 86; }
 	override String HCE_ModelPath() { return "models/hce/Locust"; }
 	override Name HCE_ModelFile() { return 'Locust.iqm'; }
-	override Name HCE_StepSet() { return 'brute'; }       // the heaviest steps there are
+	// Its steps are Halo Wars' own (sndinfo.locust): the game's walking loop, held while it moves and let go a few
+	// tics after it stops; and on a metal floor the game's clank for each foot that comes down (four to a stride of
+	// 65.6 map units). To change how loud, edit the 0.8 and the 0.45.
+	override Name HCE_StepSet() { return 'None'; }
+	vector2 hce_locLast; double hce_locAcc; int hce_locStill; bool hce_locWalk;
+	override void Tick()
+	{
+		Super.Tick();
+		if(IsFrozen()) return;
+		double d = (pos.xy - hce_locLast).Length(); hce_locLast = pos.xy;
+		bool moving = health > 0 && d > 0.5 && d < 40 && pos.z <= floorz + 2;
+		if(moving)
+		{
+			hce_locStill = 0;
+			if(!hce_locWalk) { hce_locWalk = true; A_StartSound("HCE/Locust/Walk", CHAN_5, CHANF_LOOPING, 0.8, 0.8); }
+			hce_locAcc += d;
+			if(hce_locAcc >= 16.4)
+			{
+				hce_locAcc = 0;
+				if(HCE_StepSurface() == "metal") A_StartSound("HCE/Locust/Metal", CHAN_AUTO, CHANF_OVERLAP, 0.45, 1.2, frandom(0.9, 1.1));
+			}
+		}
+		else if(hce_locWalk && (health <= 0 || ++hce_locStill > 6)) { hce_locWalk = false; A_StopSound(CHAN_5); }
+	}
 	// the animation table: the IQM's clips (generator/locust_hw.py: idle, walk, fire, death) for the AI's kinds
 	override Name HCE_AnimName(int kind)
 	{

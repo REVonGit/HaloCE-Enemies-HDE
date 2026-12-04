@@ -615,6 +615,20 @@ class HCE_RideService : Service
 		if(request ~== "end") { e.HCE_RideEnd(intArg != 0); return "1"; }
 		// (its gun in its hand or not: a seat whose hands are the vehicle's, a driver's at the wheel or a gunner's on the
 		// grips, has none; HDE-Maps hides it when one sits there and gives it back as it gets out)
+		// (one sat in a vehicle's seat, hit there through the vehicle's stand-in for it: its own blood, as a hit on it
+		// on foot makes. stringArg "x y z": where the shot came from; intArg: the damage)
+		if(request ~== "bleed")
+		{
+			String sp = HCE_HaloGoreHandler.Species(e); if(sp == "" || intArg <= 0) return "0";
+			Array<String> m; stringArg.Split(m, " ");
+			double was = e.angle;
+			if(m.Size() >= 3) { Vector2 d = level.Vec2Diff(e.pos.xy, (m[0].ToDouble(), m[1].ToDouble())); if(d.Length() > 1) e.angle = VectorAngle(d.x, d.y); }      // (toward the shot, for the gore's own reckoning)
+			double size = clamp(intArg / 22.0, 0.7, 1.7);
+			HCE_HaloGoreHandler.Burst(e, sp, HCE_HaloGoreHandler.WoundPos(e, null, null), null, intArg >= 15 ? 4 : 2, intArg >= 15 ? 4 : 2, size * 1.15);
+			if(intArg >= 15) HCE_HaloGoreHandler.Spray(e, "HCEGore_" .. sp, null, 30, 25);
+			e.angle = was;
+			return "1";
+		}
 		if(request ~== "gun")
 		{
 			// (an Elite's gun is part of its body's model, its surfaces 6 to 11, and most Elites have no HCE_ShowGun of

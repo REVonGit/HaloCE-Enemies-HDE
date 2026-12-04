@@ -1,0 +1,32 @@
+// the Scarab (generator/scarab_hw.py): surfaces 0 hull, 1 legs, 2 head, 3 turret, 4 its glowing parts
+Model HCE_Scarab
+{
+	Path "models/hce/Scarab"
+	Model 0 "Scarab.iqm"
+	SurfaceSkin 0 0 "skins/scarab.png"
+	SurfaceSkin 0 1 "skins/scarab.png"
+	SurfaceSkin 0 2 "skins/scarab.png"
+	SurfaceSkin 0 3 "skins/scarab.png"
+	SurfaceSkin 0 4 "skins/scarab_glow.png"
+	Scale 1.0 1.0 1.2
+	UseActorPitch
+	UseActorRoll
+	BaseFrame
+	FrameIndex HCEM A 0 0
+}
+
+Model HCE_BossSpiderScarab
+{
+	Path "models/hce/Scarab"
+	Model 0 "Scarab.iqm"
+	SurfaceSkin 0 0 "skins/scarab.png"
+	SurfaceSkin 0 1 "skins/scarab.png"
+	SurfaceSkin 0 2 "skins/scarab.png"
+	SurfaceSkin 0 3 "skins/scarab.png"
+	SurfaceSkin 0 4 "skins/scarab_glow.png"
+	Scale 1.0 1.0 1.2
+	UseActorPitch
+	UseActorRoll
+	BaseFrame
+	FrameIndex HCEM A 0 0
+}

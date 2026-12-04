@@ -1,0 +1,11 @@
+// the Scarab's skins: the pack's dissolve shader, its glowing parts drawn bright
+material texture "models/hce/Scarab/skins/scarab.png"
+{
+	shader "shaders/hce_derez.fp"
+	brightmap "models/hce/brightmap_none.png"
+}
+material texture "models/hce/Scarab/skins/scarab_glow.png"
+{
+	shader "shaders/hce_derez.fp"
+	brightmap "models/hce/brightmap_full.png"
+}

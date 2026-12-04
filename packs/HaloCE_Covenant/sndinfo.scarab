@@ -1,0 +1,29 @@
+// the Scarab (Halo Wars): its legs and feet, its turret, its beam, its death
+HCE/Scarab/StepUp/0 "sounds/hce_scarab/stepup_0.ogg"
+HCE/Scarab/StepUp/1 "sounds/hce_scarab/stepup_1.ogg"
+HCE/Scarab/StepUp/2 "sounds/hce_scarab/stepup_2.ogg"
+HCE/Scarab/StepUp/3 "sounds/hce_scarab/stepup_3.ogg"
+HCE/Scarab/StepUp/4 "sounds/hce_scarab/stepup_4.ogg"
+$random HCE/Scarab/StepUp { HCE/Scarab/StepUp/0 HCE/Scarab/StepUp/1 HCE/Scarab/StepUp/2 HCE/Scarab/StepUp/3 HCE/Scarab/StepUp/4 }
+HCE/Scarab/Step/0 "sounds/hce_scarab/step_0.ogg"
+HCE/Scarab/Step/1 "sounds/hce_scarab/step_1.ogg"
+HCE/Scarab/Step/2 "sounds/hce_scarab/step_2.ogg"
+HCE/Scarab/Step/3 "sounds/hce_scarab/step_3.ogg"
+HCE/Scarab/Step/4 "sounds/hce_scarab/step_4.ogg"
+HCE/Scarab/Step/5 "sounds/hce_scarab/step_5.ogg"
+HCE/Scarab/Step/6 "sounds/hce_scarab/step_6.ogg"
+$random HCE/Scarab/Step { HCE/Scarab/Step/0 HCE/Scarab/Step/1 HCE/Scarab/Step/2 HCE/Scarab/Step/3 HCE/Scarab/Step/4 HCE/Scarab/Step/5 HCE/Scarab/Step/6 }
+HCE/Scarab/Struggle/0 "sounds/hce_scarab/struggle_0.ogg"
+HCE/Scarab/Struggle/1 "sounds/hce_scarab/struggle_1.ogg"
+$random HCE/Scarab/Struggle { HCE/Scarab/Struggle/0 HCE/Scarab/Struggle/1 }
+HCE/Scarab/Death/0 "sounds/hce_scarab/death_0.ogg"
+HCE/Scarab/Death/1 "sounds/hce_scarab/death_1.ogg"
+$random HCE/Scarab/Death { HCE/Scarab/Death/0 HCE/Scarab/Death/1 }
+HCE/Scarab/Turret/0 "sounds/hce_scarab/turret_0.ogg"
+$random HCE/Scarab/Turret { HCE/Scarab/Turret/0 }
+HCE/Scarab/Beam/0 "sounds/hce_scarab/beam_0.ogg"
+HCE/Scarab/Beam/1 "sounds/hce_scarab/beam_1.ogg"
+$random HCE/Scarab/Beam { HCE/Scarab/Beam/0 HCE/Scarab/Beam/1 }
+$limit HCE/Scarab/Step 4
+$limit HCE/Scarab/StepUp 3
+$limit HCE/Scarab/Turret 6

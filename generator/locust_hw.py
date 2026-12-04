@@ -124,9 +124,10 @@ def pose(bones, bind, tracks, g, t):
     return out
 
 
-def to_iqm(world, bones):
+def to_iqm(world, bones, scale=None):
     """model-space (rotation, position) per bone, Halo Wars' -> the IQM's parent-relative (t, q, s) per joint"""
-    conv = [(CB @ r @ CB.T, SCALE * (CB @ p)) for r, p in world]
+    scale = scale or SCALE
+    conv = [(CB @ r @ CB.T, scale * (CB @ p)) for r, p in world]
     out = []
     for i, (name, par, _, _) in enumerate(bones):
         r, p = conv[i]
@@ -135,7 +136,7 @@ def to_iqm(world, bones):
     return out
 
 
-def meshes_of(u, bmap, group):
+def meshes_of(u, bmap, group, scale=None):
     """a model's sections as IQM meshes by group(material index, bone name) -> surface name (None: left out)"""
     out = {}
     for s in u['secs']:
@@ -143,19 +144,17 @@ def meshes_of(u, bmap, group):
         if g is None: continue
         f = hw_ugx.fields(s); n = len(f['P'])
         m = out.setdefault(g, dict(pos=[], nrm=[], uv=[], bidx=[], tris=[], n=0))
-        m['pos'].append(SCALE * (f['P'][:, :3].astype(float) @ CB.T)); m['nrm'].append(f['N'].astype(float) @ CB.T)
+        m['pos'].append((scale or SCALE) * (f['P'][:, :3].astype(float) @ CB.T)); m['nrm'].append(f['N'].astype(float) @ CB.T)
         m['uv'].append(f['T0'].astype(float))
         m['bidx'].append(np.full(n, bmap[s['rigid']])); m['tris'].append(s['tris'][:, ::-1] + m['n']); m['n'] += n
     return out
 
 
-def skins(meshes):
-    """the three skins (locust.png purple, locust_major.png red, locust_ultra.png white) and the glow's"""
+def plate_skins(df, xf, meshes, material, ranks):
+    """a Halo Wars colour map (df, 0..255 floats) and its frame mask (xf, 0..1, the map's size) -> one skin (0..1
+    floats) per (name, plates' colour, cube maps, brightness) of ranks, in a dict by name"""
     from PIL import Image
     from texmath import raster_normals, bake_reflection
-    os.makedirs(os.path.join(OUT, 'skins'), exist_ok=True)
-    df = np.asarray(Image.open(os.path.join(RAW, 'locus01_df.ddx')).convert('RGB'), float)
-    xf = np.asarray(Image.open(os.path.join(RAW, 'locus01_xf.ddx')).convert('L').resize(df.shape[1::-1], Image.LANCZOS), float)[..., None] / 255.0
     # as the game shows a Covenant Locust (the user's picture of one, "this is how [it] should be colored"): its armour
     # plates, the map's light grey, in the rank's colour, shaded by the map; the frame under them (the mask's
     # white, the map's dark blue) in dark gunmetal
@@ -164,14 +163,25 @@ def skins(meshes):
     # the plates shine as the Elites' armour does (the user's "give the purple parts the same shiny rendering as the
     # elites"): Halo's rank cube map reflected off each texel's own normal, baked in (texmath.bake_reflection, what
     # build_pack.add_shine does for an Elite), under a mask of the plates less their dark panel lines
-    n = raster_normals(meshes, 'locust', df.shape[1::-1])
+    n = raster_normals(meshes, material, df.shape[1::-1])
     spec = ((1 - xf) * np.clip(lum * 1.9 - 0.25, 0, 1))[..., 0].astype(np.float32)
     def cube(i): return [np.asarray(Image.open(os.path.join(HERE, 'assets', 'elite_cubes', '%d_%d.png' % (i, f))).resize((256, 256), Image.BICUBIC), np.float32) / 255 for f in range(6)]
-    for name, colour, ci, gain in RANKS:
+    out = {}
+    for name, colour, ci, gain in ranks:
         plates = np.array(colour, float) * np.clip(lum * gain, 0, 1.6)
         rgb = np.clip(plates * (1 - xf) + frame * xf, 0, 255).astype(np.float32) / 255.0
         faces = [sum(f) / len(ci) for f in zip(*[cube(i) for i in ci])]
-        rgb = bake_reflection(rgb, n, spec, faces, SHINE)
+        out[name] = bake_reflection(rgb, n, spec, faces, SHINE)
+    return out
+
+
+def skins(meshes):
+    """the three skins (locust.png purple, locust_major.png red, locust_ultra.png white) and the glow's"""
+    from PIL import Image
+    os.makedirs(os.path.join(OUT, 'skins'), exist_ok=True)
+    df = np.asarray(Image.open(os.path.join(RAW, 'locus01_df.ddx')).convert('RGB'), float)
+    xf = np.asarray(Image.open(os.path.join(RAW, 'locus01_xf.ddx')).convert('L').resize(df.shape[1::-1], Image.LANCZOS), float)[..., None] / 255.0
+    for name, rgb in plate_skins(df, xf, meshes, 'locust', RANKS).items():
         Image.fromarray((rgb * 255).astype(np.uint8)).save(os.path.join(OUT, 'skins', name + '.png'))
     Image.open(os.path.join(RAW, 'supplydepot_02_df.ddx')).convert('RGB').save(os.path.join(OUT, 'skins', 'locust_glow.png'))
 

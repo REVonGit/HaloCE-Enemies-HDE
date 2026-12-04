@@ -8398,8 +8398,19 @@ class HaloDoom_EnemyBase : Actor abstract
 		return f != 'None' && seat == "";
 	}
 	double HCE_RideTurn() { return HCE_RideBody() == 'Hunter' ? 90 : 0; }
+	// (a passenger seat's idle a Marine holds his gun in: his own stance's copy of it, 'ride <stance> <clip>', which the
+	// packs' generator/marine_seats.py makes for these clips and every stance his body has; the user's "fix the npc
+	// weapon holding stances for passenger seats")
+	static const String HCE_RIDE_HELD[] = { "warthog_p:rifle:idle", "mongoose_p:ce:idle", "pelican_p_l05:rifle:idle", "scorpionLF rifle idle" };
 	void HCE_RideAnim(Name n, bool loop)
 	{
+		String cls = GetClassName();
+		if(cls.IndexOf("HCE_Marine") == 0)
+		{
+			String idle = HCE_AnimName(HCE_A_IDLE);
+			if(idle.Left(6) ~== "stand " && idle.Mid(idle.Length() - 5) ~== " idle")
+				for(int i = 0; i < HCE_RIDE_HELD.Size(); i++) if(n == HCE_RIDE_HELD[i]) { n = "ride " .. idle.Mid(6, idle.Length() - 11) .. " " .. HCE_RIDE_HELD[i]; break; }
+		}
 		hce_applyFrame = 0; hce_animLock = 0; hce_rideWant = n; hce_rideWantLoop = loop;
 		HCE_ApplyAnim(n, 3, loop);
 		hce_curAnim = n; hce_curAnimKind = -1; hce_curLoop = loop; hce_animStartTic = level.maptime;

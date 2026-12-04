@@ -168,15 +168,48 @@ def retarget(CJ, seated=False):
     return out
 
 
+# the passenger seats' idles a Marine is given with his gun in his hands (HDE-Maps' vehicles' SeatAnim for a rider with
+# no weapon of a player's: the Warthog's, the Mongoose's, the troop Warthog's benches', the Scorpion's sides').
+# HaloDoom_EnemyBase.HCE_RideAnim has the same list
+HELD = ['warthog_p:rifle:idle', 'mongoose_p:ce:idle', 'pelican_p_l05:rifle:idle', 'scorpionLF rifle idle']
+ARMS = ['bip01 %s %s' % (sd, b) for sd in 'lr' for b in ('clavicle', 'upperarm', 'forearm', 'hand')]
+
+
+def held(J, A):
+    """A passenger's idles with the Marine's gun held as he holds it on foot (the user's "fix the npc weapon holding
+    stances for passenger seats"): the Spartan's seat clip has the Spartan's arms, for the Spartan's gun in the
+    Spartan's grip, and on a Marine, whose gun sits in his right hand his own way, it pointed at the sky or across
+    his neighbour with his left hand in the air. For each stance the body has ('stand <stance> idle': rifle, pistol,
+    h2br, h2smg, h2missile ...) a clip 'ride <stance> <seat clip>': the seat's clip with both arms, from the collar
+    bones out, as that stance's idle has them off the chest. Its second word being the stance, the left hand's
+    reach to each gun's fore-end (HCE_GripTick) goes on working in the seat."""
+    names = [j[0] for j in J]; arms = [names.index(b) for b in ARMS]
+    out = {}
+    for n in list(A):
+        w = n.split(' ')
+        if len(w) != 3 or w[0] != 'stand' or w[2] != 'idle': continue
+        src = A[n][0]
+        for clip in HELD:
+            if clip not in A: continue
+            fr = []
+            for f in A[clip]:
+                f = list(f)
+                for i in arms: f[i] = (f[i][0], src[i][1], f[i][2])
+                fr.append(f)
+            out['ride %s %s' % (w[1], clip)] = fr
+    return out
+
+
 def main():
     new = None; was = None
     for p in (ELITES if '--elites' in sys.argv else BODIES + ELITES):
         J, M, A = read_iqm(p)
         elite = p in ELITES
         if new is None or elite != was: new = retarget(J, elite); was = elite; print('retargeted', len(new), 'animations:', ', '.join(sorted(new)))
-        A = {n: fr for n, fr in A.items() if n.split(':')[0] not in OLD and n not in new}      # (written again each run)
+        A = {n: fr for n, fr in A.items() if n.split(':')[0] not in OLD and n not in new and not n.startswith('ride ')}      # (written again each run)
         own = {n.lower() for n in A}
         A.update({n: fr for n, fr in new.items() if n.lower() not in own})      # (the Marine's own kept: its Pelican benches' p-rider*)
+        if not elite: A.update(held(J, A))
         write_iqm(p, J, M, [dict(name=n, fps=30.0, loop=True,
                                  frames=[[(tuple(t), tuple(q), tuple(s)) for (t, q, s) in f] for f in (fr if len(fr) > 1 else fr * 2)]) for n, fr in A.items()])
         print('  ', os.path.relpath(p, os.path.join(HERE, '..')), len(A), 'animations')

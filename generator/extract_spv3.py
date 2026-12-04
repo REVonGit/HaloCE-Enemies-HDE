@@ -52,7 +52,7 @@ MAPS = {
     'rsf': (os.environ.get('HCE_SPV3_ROCKSLIDE_FLOOD', 'spv3_rockslide_flood.yelo'),
             {r'cmt\characters\spv3\flood\flood_spider\bipeds\flood_spider': 'FloodJackal',
              r'cmt\characters\spv3\flood\flood_wolf\flood_wolf': 'FloodBlindWolf'}),
-    # aLTis's Mercury Rising (Steam Workshop 3021510694): its Sentinel variants, the Artybug and the 1999 Elite (the
+    # aLTis's Mercury Rising (Steam Workshop 3021510694): its Sentinel variants and the 1999 Elite (the
     # Draeth) from mercury_falling; CMT's Geist and the Marine medic from mercury2. Its textures are in
     # the mod's own bitmaps.map (HCE_MR_BITMAPS: the file or the stem of its .001 ... pieces)
     'mr1': (os.environ.get('HCE_MR_MAP1', 'mercury_falling.map'),
@@ -62,7 +62,6 @@ MAPS = {
              r'characters\sentinel\variants\compiler\compiler': 'SentinelCompiler',
              r'characters\sentinel\variants\omega\omega': 'SentinelOmega',
              r'characters\sentinel\variants\scout\scout': 'SentinelScout',
-             r'characters\artybug\artybug': 'Artybug',
              r'digsite\characters\elite\99_mac\elite_99': 'Draeth'}),
     'mr2': (os.environ.get('HCE_MR_MAP2', 'mercury2.map'),
             {r'cmt\characters\geist\geist': 'Geist',

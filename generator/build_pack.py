@@ -2155,7 +2155,6 @@ def bestiary_title(t):
     t = re.sub(r'^Marine Field Medic\b', 'Field Medic', t)
     t = re.sub(r'^Marine Medic\b', 'Corpsman', t)
     t = re.sub(r'^Marine Pilot\b', 'Pilot', t)
-    if t == 'Artybug': return 'Beetle'                    # the UNSC designation (the lore gives the Covenant one)
     return t.replace('Sgt ', 'Sergeant ')
 
 def bestiary_lump(classes, path):
@@ -4206,7 +4205,7 @@ def stacker_code(A, animtxt, char, meta, mdir):
 #    Galap's. Their guns are the bipeds' own (the actor variants carry none): the Artillery lobs a hard-light mortar
 #    (0.5 a second, a gravity shell), the Brute a heavy beam with the same mortar between its bursts, the Canoneer
 #    and the Omega a heavy beam, the Compiler a spread of ten hard-light bolts, the Scout strings of needle bolts
-#  * the Artybug (Covenant): a big Covenant war beast with a plasma shotgun (ten plasma-rifle bolts a shot)
+#  * (the Artybug, its Covenant war beast, was built here once; the Arachnotrons' place is the Locust's now: locust_hw.py)
 #  * CMT's Geist (Covenant): a little Covenant drone with a plasma rifle, in the Lost Souls' place
 #  * the 1999 Elite (Digsite's 99_mac, as Mercury Rising fields it): the Draeth, a race of its own, the UNSC's
 #    Reavers, armed with every Covenant gun the Elites carry but the sword (extract_spv3.MAP_EXTRA_WEAPONS bakes the
@@ -4228,7 +4227,6 @@ MR_SENTINEL_GUNS = {'sentinel artillery': (r'mercury\sentinel artillery', 1.0), 
                     'sentinel compiler': (r'mercury\sentinel compiler', 1.0),
                     'sentinel omega': (r'characters\sentinel\sentinel', 1.5),
                     'sentinel scout': (r'weapons\enforcer needler\enforcer needler', 0.8)}
-MR_ARTYBUG = r'characters\artybug\artybug'
 MR_GEIST = r'cmt\characters\geist\geist'
 MR_DRAETH = r'digsite\characters\elite\99_mac\elite_99'
 # Mercury Rising's variant (leaf) -> the pack's (the class name: HCE_Draeth...)
@@ -4251,7 +4249,7 @@ MR_MEDIC_GUNS = ('magnum', 'smg')     # the field medics' (HCE_MarineFieldMedic<
 MR_CHARS = []                         # the Mercury Rising characters whose models exist (add_mercury fills it)
 # their DoomEdNum order (late_order): the Sentinels, the beasts, the Draeth, then the Marines
 MR_ORDER = (['HCE_SentinelArtillery', 'HCE_SentinelBrute', 'HCE_SentinelCanoneer', 'HCE_SentinelCompiler', 'HCE_SentinelOmega',
-             'HCE_SentinelScout', 'HCE_Artybug', 'HCE_Geist']
+             'HCE_SentinelScout', 'HCE_Geist']
             + [cname(n) for n in MR_DRAETH_NAMES.values()] + [cname(n) for n, _, _, _ in MR_DRAETH_EXTRA] + [cname(n) for n, _ in MR_DRAETH_ZEALOT] + ['HCE_RandomDraeth']
             + [cname(f'marine field medic {g}') for g in MR_MEDIC_GUNS])
 
@@ -4313,7 +4311,7 @@ LOBBED.add('sentinel artillery')
 WEAPONS['sentinel compiler'] = ('HCE_CompilerBolt', 'HCE_HardlightBlue', 8, 4.0)
 PATTERNS['sentinel compiler'] = (1, 1, 1, 1.0, 1.6, 0, False, 1.0, 0.1)
 FIRE_SOUNDS['sentinel compiler'] = FIRE_SOUNDS['scattershot']
-# the Artybug's plasma shotgun: ten plasma-rifle bolts a shot, about 2 a second in Mercury Rising
+# Mercury Rising's plasma shotgun (the Artybug's, no longer built): ten plasma-rifle bolts a shot, about 2 a second
 WEAPONS['plasma shotgun'] = ('HCE_PlasmaShotgunBolt', 'HaloPlasmaRifle_Proj', 13, 1.67)
 PATTERNS['plasma shotgun'] = (1, 2, 16, 1.4, 2.2, 0, False, 1.75, 0.1)
 FIRE_SOUNDS['plasma shotgun'] = FIRE_SOUNDS['plasma rifle']
@@ -4382,12 +4380,7 @@ def add_mercury(ai):
         v['grenade_combat']['throw_grenade_chance'] = 0.0; v['items']['grenades_upper_bound'] = 0
         if name == 'sentinel brute': v['_ov'] = dict(code=MR_BRUTE_CODE)
         if name == 'sentinel compiler': v['_ov'] = dict(pellets=10, spread=6.0)
-    # the Artybug and the Geist
-    src = mv.get(r'characters\artybug\bug')
-    if src and body(MR_ARTYBUG, 'Artybug', 'COVENANT'):
-        v = variant(src, r'characters\artybug\artybug', r'characters\artybug\plasma shotgun')
-        v['ranged_combat'].update(rate_of_fire=2.2, weapon_damage_modifier=0.6)
-        v['_ov'] = dict(pellets=10, spread=8.0)
+    # the Geist
     src = mv.get(r'cmt\characters\geist\geist')
     if src and body(MR_GEIST, 'Geist', 'COVENANT'):
         v = variant(src, r'characters\geist\geist')
@@ -4461,20 +4454,6 @@ if 'SentinelBrute' in MR_CHARS:      # a flying fortress two and a half metres a
     CHAR_OVERRIDES['SentinelBrute'] = dict(stance='fixed', flying=True, scale=0.55, radius_fixed=40, height_fixed=64, lift=True)
 if 'Geist' in MR_CHARS:
     CHAR_OVERRIDES['Geist'] = dict(CHAR_OVERRIDES['Geist'], radius_fixed=14, height_fixed=28)
-if 'Artybug' in MR_CHARS:
-    NO_RANDOM.add('Artybug')
-    # its own voice (voice_extra/Artybug, REV's): alerts, pain and deaths, a call as it opens fire, another on finding a lost foe
-    VOICES['Artybug'] = 'Artybug'
-    BASE_CODE['Artybug'] = BASE_CODE.get('Artybug', '') + (
-        "\t// the barrage call as it opens fire (its GrenadeThrow lines): about one shot in three (checked per bolt)\n"
-        "\toverride void HCE_OnShot(Actor shot) { super.HCE_OnShot(shot); HCE_Say('GrenadeThrow', 0.04, 35 * 4); }\n"
-        "\t// no death animation: it blows apart (HCE_ShatterBody), the pieces cut from its own model\n"
-        "\toverride String HCE_ModelPath() { return \"models/hce/Artybug\"; }\n"
-        "\toverride Name HCE_ModelFile() { return 'Artybug.iqm'; }\n")
-    BOSS_ALIASES['HCE_BossArachnotronArtybug'] = ('HCE_Artybug', 'Arachnotron', 2.0)   # the Arachnotrons' stand-in (MAP07)
-    BLOOD['Artybug'] = 'FF8C1A'            # its blood is the Hunters' (Mercury Rising's own damage effects)
-    CHAR_OVERRIDES['Artybug'] = dict(stance='pistol', radius_fixed=30, height_fixed=52, melee=(56, 60),
-                                     flags=['HCE_Surprise', 'HCE_Berserks', 'HCE_Evades'])
 if 'Draeth' in MR_CHARS:
     BLOOD['Draeth'] = '1FA055'            # emerald green: a colour of their own among the Covenant races
     # their own voice (voice_extra/Reaver, Black Mesa's Alien Grunt: growls, roars, pain and death cries, no words) and heavy steps (reaver_steps/,

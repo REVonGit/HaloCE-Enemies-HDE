@@ -1,0 +1,30 @@
+// the Locust (generator/locust_hw.py): surfaces 0 hull, 1 legs, 2 head, 3 its glowing parts
+Model HCE_Locust
+{
+	Path "models/hce/Locust"
+	Model 0 "Locust.iqm"
+	SurfaceSkin 0 0 "skins/locust.png"
+	SurfaceSkin 0 1 "skins/locust.png"
+	SurfaceSkin 0 2 "skins/locust.png"
+	SurfaceSkin 0 3 "skins/locust_glow.png"
+	Scale 1.0 1.0 1.2
+	UseActorPitch
+	UseActorRoll
+	BaseFrame
+	FrameIndex HCEM A 0 0
+}
+
+Model HCE_BossArachnotronLocust
+{
+	Path "models/hce/Locust"
+	Model 0 "Locust.iqm"
+	SurfaceSkin 0 0 "skins/locust.png"
+	SurfaceSkin 0 1 "skins/locust.png"
+	SurfaceSkin 0 2 "skins/locust.png"
+	SurfaceSkin 0 3 "skins/locust_glow.png"
+	Scale 1.0 1.0 1.2
+	UseActorPitch
+	UseActorRoll
+	BaseFrame
+	FrameIndex HCEM A 0 0
+}

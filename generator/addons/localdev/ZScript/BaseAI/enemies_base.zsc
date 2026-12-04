@@ -6808,7 +6808,7 @@ class HaloDoom_EnemyBase : Actor abstract
 		if(HCE_HasAnim(k)) HCE_Play(k, k == HCE_A_DIE_AIR, true, 3, true);
 		else
 		{
-			// a body with no death animation at all (Mercury Rising's Beetle): it stood dead in whatever pose it was
+			// a body with no death animation at all: it stood dead in whatever pose it was
 			// in. It blows apart instead (HCE_ShatterBody): a burst of its blood, the frag blast's flash and shockwave,
 			// and pieces of its shell flung out tumbling
 			HCE_ShatterBody();
@@ -8300,6 +8300,7 @@ class HaloDoom_EnemyBase : Actor abstract
 	int hce_machineWreck;                  // a downed machine's tics since the kill, until it blows apart (0: none)
 	virtual int HCE_MachineSize() { return 0; }
 	virtual bool HCE_MachineFalls() { return true; }    // false: blown apart on the killing hit, no fall first
+	virtual int HCE_MachineWreckAfter() { return 3; }   // tics a downed machine lies on the ground before it blows apart (the Locust: its death's length)
 	virtual Sound HCE_MachineDebrisSound() { return "HCE/Sentinel/Chips"; }
 	void HCE_MachineBurst(bool wreck)
 	{
@@ -8377,7 +8378,7 @@ class HaloDoom_EnemyBase : Actor abstract
 		}
 	}
 	// the body's own model, for HCE_ShatterBody's pieces: its folder and file (a pack sets them on the class, as
-	// build_pack.py does for the Beetle: models/hce/<Character>/<Character>.iqm); 'None': no pieces, blood only
+	// build_pack.py does for a body without a death: models/hce/<Character>/<Character>.iqm); 'None': no pieces, blood only
 	// ------------------------------------------------------------------
 	// Carried: a dropship's troop bay, a gravity lift (a map that flies the Covenant in: HDE-Maps' Firefight; another
 	// mod asks through hce_core.zsc's HCE_RideService). Held where its carrier puts it, its AI off:
@@ -8519,7 +8520,7 @@ class HaloDoom_EnemyBase : Actor abstract
 		if(!hce_corpseInit) HCE_SetUpCorpse();
 		if(hce_gibHideTics > 0 && --hce_gibHideTics == 0) { bInvisible = true; A_SetRenderStyle(0, STYLE_None); }
 		// a downed Sentinel blows apart as it hits the ground (or in the air, 2 s on); not while it derezzes
-		if(hce_machineWreck > 0 && hce_derezSlot == 0 && (++hce_machineWreck > 70 || (hce_machineWreck > 3 && pos.z <= floorz + 4)))
+		if(hce_machineWreck > 0 && hce_derezSlot == 0 && (++hce_machineWreck > max(70, HCE_MachineWreckAfter()) || (hce_machineWreck > HCE_MachineWreckAfter() && pos.z <= floorz + 4)))
 		{
 			hce_machineWreck = 0;
 			HCE_MachineBurst(true);

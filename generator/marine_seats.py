@@ -178,25 +178,44 @@ ARMS = ['bip01 %s %s' % (sd, b) for sd in 'lr' for b in ('clavicle', 'upperarm',
 
 
 def held(J, A):
-    """A passenger's idles with the Marine's gun held as he holds it on foot (the user's "fix the npc weapon holding
-    stances for passenger seats"): the Spartan's seat clip has the Spartan's arms, for the Spartan's gun in the
-    Spartan's grip, and on a Marine, whose gun sits in his right hand his own way, it pointed at the sky or across
-    his neighbour with his left hand in the air. For each stance the body has ('stand <stance> idle': rifle, pistol,
-    h2br, h2smg, h2missile ...) a clip 'ride <stance> <seat clip>': the seat's clip with both arms, from the collar
-    bones out, as that stance's idle has them off the chest. Its second word being the stance, the left hand's
-    reach to each gun's fore-end (HCE_GripTick) goes on working in the seat."""
+    """A passenger's idles with the Marine's gun held on aim, as he holds it to fire on foot (the user's "fix the npc
+    weapon holding stances for passenger seats", and of the first go, which took each stance's idle, "why do they
+    look like they're in the low ready stance?": "Aiming hold all the time"). The Spartan's seat clip has the
+    Spartan's arms, for the Spartan's gun in the Spartan's grip, and on a Marine, whose gun sits in his right hand
+    his own way, it pointed at the sky or across his neighbour with his left hand in the air. For each stance the
+    body has ('stand <stance> idle': rifle, pistol, h2br, h2smg, h2missile ...) a clip 'ride <stance> <seat clip>':
+    the seat's clip with both arms, from the collar bones out, as the first frame of that stance's firing clip
+    ('stand <stance> [gun] fire-1 baked') has them: gun up and on aim. Off the chest as they are there, but turned
+    about the chest's side-to-side line till the gun is as level as he holds it standing: a seat leans him back,
+    and the gun went up with his chest. (About that line only: it runs through both shoulders, so the hands stay
+    as far apart as the gun has them.) The clip's second word being the stance, the left hand's reach to each
+    gun's fore-end (HCE_GripTick) goes on working in the seat."""
     names = [j[0] for j in J]; arms = [names.index(b) for b in ARMS]
+    clav = [names.index('bip01 %s clavicle' % sd) for sd in 'lr']; chest = J[clav[0]][1]
     out = {}
     for n in list(A):
         w = n.split(' ')
         if len(w) != 3 or w[0] != 'stand' or w[2] != 'idle': continue
-        src = A[n][0]
+        fire = sorted((k for k in A if k.startswith('stand %s ' % w[1]) and k.endswith('fire-1 baked')), key=lambda k: (len(k.split(' ')), 0 if ' ar ' in k else 1, k))
+        src = A[fire[0]][0] if fire else A[n][0]
+        sc = world(J, src)[chest][1]
+        side = qrot(qconj(sc), [0, 1.0, 0]); fwd = qrot(qconj(sc), [1.0, 0, 0])      # (in the chest's own frame)
         for clip in HELD:
             if clip not in A: continue
             fr = []
             for f in A[clip]:
                 f = list(f)
-                for i in arms: f[i] = (f[i][0], src[i][1], f[i][2])
+                rc = world(J, f)[chest][1]
+                ax = qrot(rc, side); g = qrot(rc, fwd)
+                best = None
+                for deg in np.arange(-80, 80.5, 0.5):      # (the turn about that line that brings his standing forward level again)
+                    h = np.radians(deg) / 2; q = np.array([ax[0] * np.sin(h), ax[1] * np.sin(h), ax[2] * np.sin(h), np.cos(h)])
+                    v = qrot(q, g)
+                    if v[0] > 0 and (best is None or abs(v[2]) < best[0]): best = (abs(v[2]), q)
+                turn = qmul(qconj(rc), qmul(best[1], rc)) if best else np.array([0, 0, 0, 1.0])      # (as the chest's own)
+                for i in arms:
+                    lq = qmul(turn, np.array(src[i][1])) if i in clav else np.array(src[i][1])
+                    f[i] = (f[i][0], tuple(lq / np.linalg.norm(lq)), f[i][2])
                 fr.append(f)
             out['ride %s %s' % (w[1], clip)] = fr
     return out

@@ -1,4 +1,4 @@
-// the Locust (generator/locust_hw.py): surfaces 0 hull, 1 legs, 2 head, 3 its glowing parts
+// the Locust (generator/locust_hw.py): surfaces 0 hull, 1 legs, 2 head, 3 its glowing parts; a skin per rank
 Model HCE_Locust
 {
 	Path "models/hce/Locust"
@@ -21,6 +21,66 @@ Model HCE_BossArachnotronLocust
 	SurfaceSkin 0 0 "skins/locust.png"
 	SurfaceSkin 0 1 "skins/locust.png"
 	SurfaceSkin 0 2 "skins/locust.png"
+	SurfaceSkin 0 3 "skins/locust_glow.png"
+	Scale 1.0 1.0 1.2
+	UseActorPitch
+	UseActorRoll
+	BaseFrame
+	FrameIndex HCEM A 0 0
+}
+
+Model HCE_LocustMajor
+{
+	Path "models/hce/Locust"
+	Model 0 "Locust.iqm"
+	SurfaceSkin 0 0 "skins/locust_major.png"
+	SurfaceSkin 0 1 "skins/locust_major.png"
+	SurfaceSkin 0 2 "skins/locust_major.png"
+	SurfaceSkin 0 3 "skins/locust_glow.png"
+	Scale 1.0 1.0 1.2
+	UseActorPitch
+	UseActorRoll
+	BaseFrame
+	FrameIndex HCEM A 0 0
+}
+
+Model HCE_BossArachnotronLocustMajor
+{
+	Path "models/hce/Locust"
+	Model 0 "Locust.iqm"
+	SurfaceSkin 0 0 "skins/locust_major.png"
+	SurfaceSkin 0 1 "skins/locust_major.png"
+	SurfaceSkin 0 2 "skins/locust_major.png"
+	SurfaceSkin 0 3 "skins/locust_glow.png"
+	Scale 1.0 1.0 1.2
+	UseActorPitch
+	UseActorRoll
+	BaseFrame
+	FrameIndex HCEM A 0 0
+}
+
+Model HCE_LocustUltra
+{
+	Path "models/hce/Locust"
+	Model 0 "Locust.iqm"
+	SurfaceSkin 0 0 "skins/locust_ultra.png"
+	SurfaceSkin 0 1 "skins/locust_ultra.png"
+	SurfaceSkin 0 2 "skins/locust_ultra.png"
+	SurfaceSkin 0 3 "skins/locust_glow.png"
+	Scale 1.0 1.0 1.2
+	UseActorPitch
+	UseActorRoll
+	BaseFrame
+	FrameIndex HCEM A 0 0
+}
+
+Model HCE_BossArachnotronLocustUltra
+{
+	Path "models/hce/Locust"
+	Model 0 "Locust.iqm"
+	SurfaceSkin 0 0 "skins/locust_ultra.png"
+	SurfaceSkin 0 1 "skins/locust_ultra.png"
+	SurfaceSkin 0 2 "skins/locust_ultra.png"
 	SurfaceSkin 0 3 "skins/locust_glow.png"
 	Scale 1.0 1.0 1.2
 	UseActorPitch

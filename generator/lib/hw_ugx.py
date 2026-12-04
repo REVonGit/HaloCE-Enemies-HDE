@@ -24,7 +24,9 @@ def load(path):
     bones = []
     for b in range(nb):
         o = bo + b * 80
-        bones.append(dict(name=cs(struct.unpack('<Q', cd[o:o+8])[0]), mat=np.array(struct.unpack('<16f', cd[o+8:o+72])).reshape(4, 4),
+        np_ = struct.unpack('<Q', cd[o:o+8])[0]
+        if np_ < bo + nb * 80: np_ += bo                   # (a modders' exporter's file: its names are counted from the bones' start)
+        bones.append(dict(name=cs(np_), mat=np.array(struct.unpack('<16f', cd[o+8:o+72])).reshape(4, 4),
                           parent=struct.unpack('<i', cd[o+72:o+76])[0]))
     vb = ch[0x702]; ib = np.frombuffer(ch[0x701], dtype='<u2')
     secs = []

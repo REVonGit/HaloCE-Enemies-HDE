@@ -1,0 +1,11 @@
+// Halo Wars' Bomber and Thrasher forms: the pack's dissolve shader
+material texture "models/hce/FloodBomber/skins/floodbomber.png"
+{
+	shader "shaders/hce_derez.fp"
+	brightmap "models/hce/brightmap_none.png"
+}
+material texture "models/hce/FloodThrasher/skins/floodthrasher.png"
+{
+	shader "shaders/hce_derez.fp"
+	brightmap "models/hce/brightmap_none.png"
+}

@@ -1,0 +1,48 @@
+// Halo Wars' Bomber and Thrasher forms (generator/flood_hw.py)
+Model HCE_FloodBomber
+{
+	Path "models/hce/FloodBomber"
+	Model 0 "FloodBomber.iqm"
+	SurfaceSkin 0 0 "skins/floodbomber.png"
+	Scale 1.0 1.0 1.2
+	UseActorPitch
+	UseActorRoll
+	BaseFrame
+	FrameIndex HCEM A 0 0
+}
+
+Model HCE_FloodThrasher
+{
+	Path "models/hce/FloodThrasher"
+	Model 0 "FloodThrasher.iqm"
+	SurfaceSkin 0 0 "skins/floodthrasher.png"
+	Scale 1.0 1.0 1.2
+	UseActorPitch
+	UseActorRoll
+	BaseFrame
+	FrameIndex HCEM A 0 0
+}
+
+Model HCE_BossBaronFloodThrasher
+{
+	Path "models/hce/FloodThrasher"
+	Model 0 "FloodThrasher.iqm"
+	SurfaceSkin 0 0 "skins/floodthrasher.png"
+	Scale 1.0 1.0 1.2
+	UseActorPitch
+	UseActorRoll
+	BaseFrame
+	FrameIndex HCEM A 0 0
+}
+
+// the Bomber's pod: an infection form, as it stands, falling
+Model HCE_FloodBomberPod
+{
+	Path "models/hce/FloodInfection"
+	Model 0 "FloodInfection.iqm"
+	SurfaceSkin 0 0 "skins/floodinfection_floodinfection_0.png"
+	SurfaceSkin 0 1 "skins/floodinfection_floodinfection_1.png"
+	Scale 80 80 96
+	BaseFrame
+	FrameIndex HCEM A 0 0
+}

@@ -25,13 +25,19 @@
 		return true;
 	}
 	// a body this infection form can take: a fallen Flood combat form that rises again, or a Marine, Elite, Grunt or
-	// Brute or Dr'aeth with a Flood form of its own (the Brutes only with the Digsite add-on's Flood Brute loaded)
+	// Brute or Dr'aeth with a Flood form of its own, or an Engineer (it becomes Halo Wars' Bomber form) (the Brutes only with the Digsite add-on's Flood Brute loaded)
 	bool HCE_CanInfect(HaloDoom_EnemyBase c)
 	{
 		if(c.hce_team == HCE_TEAM_FLOOD) return c.bHCE_Resurrects && c.hce_reviveTics <= 0 && !c.hce_deadForGood;
 		if(c.bHCE_Resurrects) return false;
 		String cn = c.GetClassName();
 		if(cn.IndexOf("Draeth") >= 0) return c.hce_team == HCE_TEAM_COVENANT;
+		if(cn.IndexOf("Engineer") >= 0)                       // an Engineer: Halo Wars' Bomber form (hce_flood_hw.zsc)
+		{
+			String fbm = "HCE_FloodBomber";
+			class<Actor> kb = fbm;
+			return c.hce_team == HCE_TEAM_COVENANT && kb != null;
+		}
 		if(cn.IndexOf("Brute") >= 0)
 		{
 			String fb = "HCE_FloodcombatBruteMinorUnarmed";      // (looked up at run time: the add-on may not be loaded)
@@ -74,6 +80,7 @@
 				if(it.thing != c && c.Distance2D(it.thing) < 64 && HCE_GroundWeaponClass(it.thing) == w) { gun = it.thing; break; }
 		}
 		Name wn = gun ? w : 'None';
+		if(cn.IndexOf("Engineer") >= 0) return 'HCE_FloodBomber';
 		if(cn.IndexOf("Draeth") >= 0) return HCE_PickForm(DRAETH, wn);
 		if(c.hce_type == 2) return HCE_PickForm(GRUNT, wn);
 		if(cn.IndexOf("Brute") >= 0)

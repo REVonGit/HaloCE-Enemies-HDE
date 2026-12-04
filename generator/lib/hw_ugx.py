@@ -41,11 +41,14 @@ def load(path):
     return dict(bones=bones, secs=secs, mats=mats, matraw=ch.get(0x704, b''), grx=ch.get(0x703))
 SIZE = {1: 4, 2: 8, 3: 12, 4: 16, 5: 4, 6: 4, 7: 4, 8: 8, 9: 4, 10: 4, 11: 8, 12: 4, 13: 8, 14: 4, 15: 4, 16: 4, 17: 8, 18: 2}
 def fields(sec):
-    """split a section's vertices by its pack order: {'P': (n,4), 'N': ..., 'T0': ..., 'I': bone indices, 'W': weights}"""
+    """split a section's vertices by its pack order: {'P': (n,4), 'N': ..., 'T0': ..., 'I': bone indices, 'W': weights}
+    (a rigid section, all on its one bone, has no I and W)"""
     t = sec['types']; T = dict(P=t[0], B=t[1], S=t[2], A=t[3], N=t[4], I=t[13], W=t[14], D=t[15], X=t[16])
     out = {}; p = 0; raw = sec['raw']
     for m in re.finditer(r'([A-Z])(\d?)', sec['order']):
         k, i = m.group(1), m.group(2)
+        if k == 'S':                               # a skinned vertex: four bone indices, then their four weights
+            out['I'] = raw[:, p:p+4].astype(int); out['W'] = raw[:, p+4:p+8].astype(np.float32) / 255.0; p += 8; continue
         ty = t[5 + int(i)] if k == 'T' else T.get(k, 3)
         if k == 'A' and i != '': ty = t[1]         # (basis vectors)
         n = SIZE[ty]; b = np.ascontiguousarray(raw[:, p:p+n]); p += n

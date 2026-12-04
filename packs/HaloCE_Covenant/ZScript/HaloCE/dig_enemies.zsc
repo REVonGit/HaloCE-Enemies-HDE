@@ -17574,6 +17574,37 @@ class HCE_Engineer : HCE_EngineerBase
 		A_SetAngle(angle + clamp(DeltaAngle(angle, hce_driftAngle), -2, 2), SPF_INTERPOLATE);
 	}
 
+	// Killed by the Flood (the last to hurt it was one of theirs: an infection form's pop, a combat form's blow), with
+	// the Flood pack loaded: the Flood takes it. No burst and no grenades: Flood smoke, and where it hung, Halo Wars'
+	// Bomber form (the Flood pack's HCE_FloodBomber), after whoever the Flood that killed it was after.
+	Actor hce_engHurtBy;
+	override int DamageMobj(Actor inflictor, Actor source, int damage, Name mod, int flags, double angle)
+	{
+		if(source && source != self) hce_engHurtBy = source;
+		return super.DamageMobj(inflictor, source, damage, mod, flags, angle);
+	}
+	bool HCE_EngTaken()
+	{
+		let k = HaloDoom_EnemyBase(hce_engHurtBy);
+		if(!k || k.hce_team != HCE_TEAM_FLOOD) return false;
+		String bn = "HCE_FloodBomber";
+		class<Actor> bc = bn;
+		A_NoBlocking();                                       // (out of the way of what takes its place)
+		let b = bc ? Spawn(bc, pos, ALLOW_REPLACE) : null;
+		if(!b) return false;
+		b.angle = angle;
+		if(k.target && k.target != self && k.target.health > 0) { b.target = k.target; b.lastheard = k.target; }
+		String gn = "HCE_FloodBurstGas";
+		class<Actor> gc = gn;
+		for(int i = 0; gc && i < 12; i++)
+		{
+			let g = Spawn(gc, pos + (frandom(-radius, radius), frandom(-radius, radius), height * frandom(0.1, 0.95)));
+			if(g) { g.scale *= frandom(0.7, 1.1); g.roll = frandom(0, 360); g.vel = (AngleToVector(frandom(0, 360), frandom(0.2, 0.9)), frandom(0.05, 0.5)); }
+		}
+		A_StartSound("HCE/FloodCarrier/PopGore", CHAN_BODY, CHANF_OVERLAP, 0.9);
+		return true;
+	}
+
 	// Death: takes back every shield it gave, then bursts (explosion sound, quake, 40 particles) and throws 4-6 charged
 	// Plasma Caster cluster shots in a ring, scaled by HCE_DamageScale. The body is hidden; nothing lies on the floor.
 	// To change the grenade count, edit random(4, 6).
@@ -17581,6 +17612,7 @@ class HCE_Engineer : HCE_EngineerBase
 	{
 		super.HCE_Die();
 		for(int i = hce_buffed.Size() - 1; i >= 0; i--) HCE_EngRelease(i);
+		if(HCE_EngTaken()) { bInvisible = true; vel = (0, 0, 0); return; }
 		A_StartSound("HCE/Engineer/Explode", CHAN_BODY, CHANF_OVERLAP, 1.0);
 		A_StartSound("Halo/Weapons/PlasmaCaster/ChargedFire", CHAN_WEAPON, CHANF_OVERLAP, 1.0);
 		A_Quake(2, 8, 0, 512, "");

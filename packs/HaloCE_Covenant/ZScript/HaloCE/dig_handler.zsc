@@ -15,6 +15,8 @@ class HCE_DigsiteHandler : EventHandler
 		"ChaingunGuy",    "0.15 0.20 0.25", "HCE_SlugManParticleBeam*3 HCE_EliteMinorPlasmaCarbine*2 HCE_EliteMinorPulseCarbine*2 HCE_JackalMarksmanPlasmaCarbine*2 HCE_JackalMarksmanPulseCarbine*1 HCE_EliteMajorPlasmaCarbine*1",
 		// melee charger: the Blind Wolf is the Pinky's replacement (always, while this add-on is loaded);
 		// the Drinol is the Cyberdemon boss only
+		// (once the Flood is out, now and then Halo Wars' Thrasher form: the Flood pack's, hce_flood_hw.zsc)
+		"Demon",          "0.04 0.07 0.10", "HCE_FloodThrasher*1",
 		"Demon",          "1 1 1",          "HCE_BlindWolf*1",
 		"Spectre",        "0.25 0.30 0.35", "HCE_BlindWolf*1",
 		// Hell Knight: Halo 2 Brute Minors and Majors first, then the carbine Elites
@@ -33,7 +35,9 @@ class HCE_DigsiteHandler : EventHandler
 		// Lost Soul (small flying swarmer): now and then Halo 2 Drones (mostly the core pack's Constructors)
 		"LostSoul",       "0.20 0.25 0.30", "HCE_DronePlasmaPistol*6 HCE_DroneNeedler*4 HCE_DronePlasmaRifle*2 HCE_DroneSpiker*2 HCE_DroneMajorPlasmaPistol*1 HCE_DroneMajorNeedler*1",
 		// Pain Elemental: always the Engineer while this add-on is loaded (a harmless floater that bursts
-		// into charged plasma grenades when killed)
+		// into charged plasma grenades when killed); once the Flood is out, half of them Halo Wars' Bomber form (what
+		// an Engineer the Flood takes becomes: it drops infection forms)
+		"PainElemental",  "0.5 0.5 0.5",    "HCE_FloodBomber*1",
 		"PainElemental",  "1 1 1",          "HCE_Engineer*1",
 		// boss: the Drinol war beast always takes the Cyberdemon's place (chance 1 = always, unless spawns are 0)
 		"Cyberdemon",     "1 1 1",          "HCE_BossCyberdemonDrinol*1"
@@ -66,9 +70,12 @@ class HCE_DigsiteHandler : EventHandler
 			Array<String> ch; RULES[i + 1].Split(ch, " ", TOK_SKIPEMPTY);
 			double c0 = ch[HCE_ReplaceHandler.SkillTier()].ToDouble();
 			double c = c0 >= 1 ? 1.0 : c0 * mul;
+			// (a rule for the Flood's own waits for the Flood to be out, and for the Flood pack: else the next rule)
+			if(RULES[i + 2].IndexOf("HCE_Flood") >= 0 && !HCE_ReplaceHandler.FloodOut()) continue;
 			if(frandom[HCEDig](0, 1) >= c) continue;              // several rules per monster roll in order
 			class<Actor> rc = HCE_ReplaceHandler.PickWeighted(RULES[i + 2]);
-			if(rc) { e.Replacement = rc; e.IsFinal = true; }
+			if(!rc) continue;
+			e.Replacement = rc; e.IsFinal = true;
 			return;
 		}
 	}

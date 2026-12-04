@@ -13,7 +13,7 @@ child) on the Spartan's; a bone with no child keeps its bind set against its par
 The pelvis moves as the Spartan's does.
 Source: HDE-Maps' tools/cespartan/CESpartan.iqm (HDE_MAPS: that repository, by default beside this one).
 Written: the three Marine bodies' IQMs (packs/HaloCE_Marines/models/hce/Marine, MarineArmored, MarineODST).
-    python3 generator/marine_seats.py"""
+    python3 generator/marine_seats.py [--elites]      (--elites: the Elites only)"""
 import json, os, sys
 import numpy as np
 
@@ -55,6 +55,78 @@ def world(joints, frame=None):
     return W
 
 
+SIT_BACK = 15.0
+
+
+def two_bone(root, target, a, b, pole):
+    """the middle joint of a two-bone chain (lengths a, b) from root to target, bent toward pole; and the target as reached"""
+    d = target - root; L = np.linalg.norm(d)
+    lo, hi = abs(a - b) + 1e-4, (a + b) * 0.999
+    if L < 1e-6: d = np.array([0, 0, -1.0]); L = 1e-6
+    u = d / L; L = min(max(L, lo), hi)
+    x = (a * a - b * b + L * L) / (2 * L); y = np.sqrt(max(a * a - x * x, 0.0))
+    pp = pole - u * np.dot(pole, u); n = np.linalg.norm(pp)
+    if n < 1e-6: pp = np.cross(u, [0, 1, 0]); n = np.linalg.norm(pp)
+    return root + u * x + pp / n * y, root + u * L
+
+
+def elite_limbs(CJ, CW, loc, R, W, HW, hn):
+    """The Elite sat as the Spartan sits, on his own legs and arms (the user's "Elites have digitigrade legs, so you
+    should be able to bend them to seat them properly"): turned bone by bone as the Spartan's, his longer legs (a
+    thigh, a calf and the 'horselink' below it, a hand longer in all than the Spartan's two) hung straight under
+    the seat, and his longer arms went past the controls. Here each foot is put where the Spartan's is (lifted by
+    how much higher the Elite's ankle stands off the ground than the Spartan's, along the foot's own up), the thigh
+    kept along the Spartan's and the calf and horselink folded back between knee and ankle, hock to the rear, as
+    such legs fold; and each hand where the Spartan's is, elbow out the way his is. Where the thigh so laid leaves
+    the ankle out of the lower leg's reach, it is turned toward the foot till it reaches."""
+    cn = [j[0] for j in CJ]
+    R = list(R)
+    # (his back straightened by SIT_BACK degrees from the spine up: his own stance is a forward hunch, and on top of
+    # a seat's lean it had his head down over the controls, looking at them)
+    sp = cn.index('bip01 spine'); hp = hn.index('bip01 pelvis')
+    side = qrot(qmul(W[hp][1], qconj(HW[hp][1])), [0, 1.0, 0])
+    h = np.radians(-SIT_BACK) / 2; lean = np.array([side[0] * np.sin(h), side[1] * np.sin(h), side[2] * np.sin(h), np.cos(h)])
+    under = [False] * len(CJ)
+    for i, j in enumerate(CJ):
+        under[i] = i == sp or (j[1] >= 0 and under[j[1]])
+        if under[i]: R[i] = qmul(lean, R[i])
+    def locals_():
+        o = []
+        for i, (n, p, t, q, s) in enumerate(CJ):
+            lq = R[i] if p < 0 else qmul(qconj(R[p]), R[i]); o.append((loc[i][0], tuple(lq / np.linalg.norm(lq)), (1, 1, 1)))
+        return o
+    loc = locals_()
+    EW = world(CJ, loc)
+    def setdir(i, old, new): R[i] = qmul(between(old, new), R[i])
+    for sd in ('l', 'r'):
+        th, ca, ho, fo = (cn.index('bip01 %s %s' % (sd, b)) for b in ('thigh', 'calf', 'horselink', 'foot'))
+        hf = hn.index('bip01 %s foot' % sd)
+        L1 = np.linalg.norm(CJ[ca][2]); a = np.linalg.norm(CJ[ho][2]); b = np.linalg.norm(CJ[fo][2])
+        hip = EW[th][0]
+        up = qrot(qmul(W[hf][1], qconj(HW[hf][1])), [0, 0, 1.0])
+        tgt = W[hf][0] + up * (CW[fo][0][2] - HW[hf][0][2])
+        v = tgt - hip; D = np.linalg.norm(v)
+        if D > (L1 + a + b) * 0.995: v = v / D * (L1 + a + b) * 0.995; tgt = hip + v; D = np.linalg.norm(v)
+        d0 = EW[ca][0] - hip; d0 /= np.linalg.norm(d0)
+        d1 = v / max(D, 1e-6); kd = d0
+        for k in range(21):      # (the thigh as it lies, else turned toward the foot by twentieths till the lower leg reaches)
+            kd = d0 * (1 - k / 20) + d1 * (k / 20); kd /= np.linalg.norm(kd)
+            r = np.linalg.norm(tgt - (hip + kd * L1))
+            if abs(a - b) * 1.05 <= r <= (a + b) * 0.98: break
+        knee = hip + kd * L1
+        hock, ankle = two_bone(knee, tgt, a, b, -kd)
+        setdir(th, EW[ca][0] - EW[th][0], knee - hip)
+        setdir(ca, EW[ho][0] - EW[ca][0], hock - knee)
+        setdir(ho, EW[fo][0] - EW[ho][0], ankle - hock)
+        ua, fa, ha = (cn.index('bip01 %s %s' % (sd, b)) for b in ('upperarm', 'forearm', 'hand'))
+        hu, hfa, hh = (hn.index('bip01 %s %s' % (sd, b)) for b in ('upperarm', 'forearm', 'hand'))
+        sh = EW[ua][0]
+        elbow, wrist = two_bone(sh, W[hh][0], np.linalg.norm(CJ[fa][2]), np.linalg.norm(CJ[ha][2]), W[hfa][0] - W[hu][0])
+        setdir(ua, EW[fa][0] - EW[ua][0], elbow - sh)
+        setdir(fa, EW[ha][0] - EW[fa][0], wrist - elbow)
+    return locals_()
+
+
 def retarget(CJ, seated=False):
     HJ, _, HA = read_iqm(SRC + '.iqm')
     hn = [j[0] for j in HJ]
@@ -70,6 +142,12 @@ def retarget(CJ, seated=False):
         C[i] = between(CW[c][0] - CW[i][0], HW[hmap[c]][0] - HW[hmap[i]][0])
     for i in range(len(CJ)):
         if C[i] is None and CJ[i][1] >= 0: C[i] = C[CJ[i][1]]
+    # (the Elite's trunk as he holds it himself, turned from his own stance by what the Spartan's is from his: laid on
+    # the Spartan's, bone on bone, his short spine bones' own directions, which run forward along his hunch where the
+    # Spartan's run up, pitched him flat on his face over the controls)
+    if seated:
+        for i, j in enumerate(CJ):
+            if j[0].split(' ')[-1] in ('pelvis', 'spine', 'spine1', 'neck', 'neck1', 'head'): C[i] = np.array([0, 0, 0, 1.0])
     out = {}
     for name, frames in HA.items():
         if not seat(name): continue
@@ -84,6 +162,7 @@ def retarget(CJ, seated=False):
                 lq = r if p < 0 else qmul(qconj(R[p]), r); lq = lq / np.linalg.norm(lq)
                 lt = np.array(t, float) if p >= 0 else (W[h][0] if seated else W[h][0] - HW[h][0] + CW[i][0])
                 loc.append((tuple(lt), tuple(lq), (1, 1, 1)))
+            if seated: loc = elite_limbs(CJ, CW, loc, R, W, HW, hn)
             fr.append(loc)
         out[name] = fr
     return out
@@ -91,7 +170,7 @@ def retarget(CJ, seated=False):
 
 def main():
     new = None; was = None
-    for p in BODIES + ELITES:
+    for p in (ELITES if '--elites' in sys.argv else BODIES + ELITES):
         J, M, A = read_iqm(p)
         elite = p in ELITES
         if new is None or elite != was: new = retarget(J, elite); was = elite; print('retargeted', len(new), 'animations:', ', '.join(sorted(new)))

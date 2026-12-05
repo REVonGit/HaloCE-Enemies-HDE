@@ -10,7 +10,7 @@
 // off you; cover breaks it.
 //
 // A machine (HCE_MachineSize): no blood, no flinching. Its voice is the Artybug's (REV's lines, the HCE/Artybug set:
-// alerts, pain, deaths, a call on finding a lost foe, and its barrage call as the warning of its side guns). Killed, it plays the game's own death (it buckles
+// alerts, pain, deaths, its targeting call as the warning of its centre gun, and its barrage call as the warning of its side guns). Killed, it plays the game's own death (it buckles
 // and comes down over two and a half seconds) and then blows apart, its hull in pieces.
 //
 // Written by hand (not by build_pack.py): edit it here and in generator/pack/ZScript/HaloCE (repo.json keeps the
@@ -103,6 +103,26 @@ class HCE_LocustBase : HaloDoom_EnemyBase abstract
 		else if(hce_locWalk && (health <= 0 || ++hce_locStill > 6)) { hce_locWalk = false; A_StopSound(CHAN_5); }
 		HCE_SideTick();
 	}
+	// ---- its centre gun's warning (the user's "Use the targeting sound as a telegraph for using the central gun for
+	// both locust and Gorgons"): as a burst of the centre gun is about to open (its pause run out, its enemy in sight
+	// and in range, the gun ready) it gives its targeting call (its voice's FoundFoe lines) and holds LOC_TARGETING
+	// tics more; then the burst. A warning stands for three seconds: a burst that could not open after it (a friend in
+	// the line) opens when it can, and one later than that is warned of again.
+	const LOC_TARGETING = 25;
+	int hce_ctrWarned;
+	override void HCE_UpdateFiring(double dist)
+	{
+		if(hce_patShotsMax > 0 && hce_shotsLeft <= 0 && hce_chargeTics <= 0 && hce_sepTics <= 1 && !hce_holdFire && hce_projectile != 'None'
+			&& target && hce_canSee && dist <= hce_maxRange && (hce_ctrWarned <= 0 || level.maptime - hce_ctrWarned > 105) && HCE_GunNotReady() <= 0)
+		{
+			hce_ctrWarned = level.maptime;
+			HCE_Say('FoundFoe', 1.0, 35 * 2, true);
+			hce_sepTics = LOC_TARGETING + 1;
+		}
+		int was = hce_shotsLeft;
+		Super.HCE_UpdateFiring(dist);
+		if(was <= 0 && hce_shotsLeft > 0) hce_ctrWarned = 0;      // (opened: the next is warned of afresh)
+	}
 	// ---- its side guns: a gun on each flank beside the centre gun in its head (the user's "each Locust rank to have
 	// its own weapon set, one central gun and two side-mounted guns"). The centre gun is the class's own weapon, fired
 	// by the AI; the two at its sides are a barrage on their own clock, whenever it sees its enemy within their range,
@@ -113,11 +133,11 @@ class HCE_LocustBase : HaloDoom_EnemyBase abstract
 	// hce_sideSpread degrees. Then hce_sideRest tics (and up to half as many again) before the next warning. So the
 	// Casters and the shrapnel are two blasts, left then right, and the carbines a rapid barrage from both. A rank
 	// sets them in HCE_SideGuns; none set: no side guns. hce_sideAt: the muzzles, ahead of its middle, out to each
-	// side, up. hce_sideOnly: it has no centre gun (the Gorgon: its needles are its barrage).
+	// side, up.
 	const LOC_TELEGRAPH = 30;
 	String hce_sideShot; Sound hce_sideSound; Color hce_sideFlash; vector3 hce_sideAt;
 	int hce_sideShots, hce_sideGap, hce_sideRest, hce_sidePellets, hce_sideSwap;
-	double hce_sideSpread, hce_sideScale, hce_sideRange; bool hce_sideLob, hce_sideOnly;
+	double hce_sideSpread, hce_sideScale, hce_sideRange; bool hce_sideLob;
 	int hce_sideWait, hce_sideLeft, hce_sideTele; bool hce_sideSet;
 	virtual void HCE_SideGuns() {}
 	void HCE_SideTick()
@@ -128,7 +148,6 @@ class HCE_LocustBase : HaloDoom_EnemyBase abstract
 			HCE_SideGuns(); hce_sideWait = 50 + random(0, 60);
 		}
 		if(hce_sideShot == "") return;
-		if(hce_sideOnly) hce_holdFire = true;
 		if(health <= 0 || hce_ride || !target || target.health <= 0) { hce_sideLeft = 0; hce_sideTele = 0; return; }
 		if(hce_sideTele > 0) { if(--hce_sideTele > 0) return; hce_sideLeft = hce_sideShots; }      // (warned: the guns open)
 		else if(--hce_sideWait > 0) return;

@@ -3,14 +3,16 @@
 //
 // Its body is the Leader Overhaul Mod's (v1.7.1, for Halo Wars: Definitive Edition; generator/gorgon_hw.py converts
 // the mod's model and animations and writes models/hce/Gorgon): two legs under a long shell set with heavy needles.
-// It walks to where it has a line, stands off and looses barrages of homing needles (the Needler's, each half
+// It walks to where it has a line, stands off and fires the Needle Ballista from the middle of its shell (one
+// needle every four seconds or so, warned by its targeting call; the splinters of its blast fly straight), and
+// looses barrages of homing needles (the Needler's, each half
 // again as strong) from the two sides of the shell, five from the left and five from the right, warned by its
 // hunching down and its barrage call a second before, two to three seconds between barrages: a Revenant's homing rockets, the
 // Covenant's way. Cover breaks the needles' track; in the open they find you.
 //
 // A machine as the Locust is (it is one of that class's kind: no blood, no flinching, the Locust's walking sound):
 // killed, it plays its own death and then blows apart. Its voice is its own (REV's lines, the HCE/Gorgon set: alerts,
-// pain, deaths, a call on finding a lost foe, and its barrage call as the warning of a barrage).
+// pain, deaths, its targeting call as the warning of its Ballista, and its barrage call as the warning of a barrage).
 //
 // Written by hand (not by build_pack.py): edit it here and in generator/pack/ZScript/HaloCE (repo.json keeps the
 // two the same).
@@ -34,9 +36,10 @@ class HCE_Gorgon : HCE_LocustBase
 		HaloDoom_EnemyBase.HCE_Perception 3200, 140, 3200, 800;
 		HaloDoom_EnemyBase.HCE_Movement 3.50, 3.50, 6;
 		HaloDoom_EnemyBase.HCE_LowWalk 0.00;
-		HaloDoom_EnemyBase.HCE_Weapon "HCE_Needle", 1, 3.00, 4.00, 1400;
-		HaloDoom_EnemyBase.HCE_ProjectileSpeed 12.1;
-		HaloDoom_EnemyBase.HCE_DamageModifier 1.50;
+		// (its centre gun: the Needle Ballista, a needle at a time)
+		HaloDoom_EnemyBase.HCE_Weapon "HCE_GorgonBallista", 1, 6.00, 1.00, 2400;
+		HaloDoom_EnemyBase.HCE_ProjectileSpeed 24.3;
+		HaloDoom_EnemyBase.HCE_DamageModifier 0.75;
 		HaloDoom_EnemyBase.HCE_CombatRange 320, 1100;
 		HaloDoom_EnemyBase.HCE_Burst 1.00, 1.50, 2.00, 3.00, 0.30, 0.80;
 		// (the needles leave the shell's front, above the middle of the box)
@@ -51,19 +54,19 @@ class HCE_Gorgon : HCE_LocustBase
 		HaloDoom_EnemyBase.HCE_Feign 0.00, 0.0;
 		HaloDoom_EnemyBase.HCE_Shield 0, 3.0, 4.0;
 		HaloDoom_EnemyBase.HCE_FlyHeight 0;
-		// (a volley: five needles, four tics apart; 2 to 3 s between)
-		HaloDoom_EnemyBase.HCE_FirePattern 5, 5, 4, 2.00, 3.00, 0;
+		// (the Ballista: one needle, 3.5 to 5 s between)
+		HaloDoom_EnemyBase.HCE_FirePattern 1, 1, 1, 3.50, 5.00, 0;
 		HaloDoom_EnemyBase.HCE_Voices "Gorgon";
-		HaloDoom_EnemyBase.HCE_FireSounds "HCE/Gorgon/Needler", "", "", "";
+		HaloDoom_EnemyBase.HCE_FireSounds "Halo/Weapons/NeedlerJavelin/Fire", "", "", "";
 		HaloDoom_EnemyBase.HCE_UnitSounds "", "", "HCE/Gorgon/Death";
 	}
-	// Its needles are its barrage (HCE_LocustBase.HCE_SideTick), from the two sides of its shell, with the Locust's
+	// Its side guns (HCE_LocustBase.HCE_SideTick): the needles, from the two sides of its shell, with the Locust's
 	// warning: it hunches and gives its barrage call, then five needles from the left of the shell and five from the
-	// right, four tics apart. It has no other gun (hce_sideOnly: the weapon above is what it stands off by, not fired).
+	// right, four tics apart. Its centre gun, the Ballista, is warned of by its targeting call (HCE_UpdateFiring).
 	override void HCE_SideGuns()
 	{
 		hce_sideShot = "HCE_Needle"; hce_sideShots = 10; hce_sideSwap = 5; hce_sideGap = 4; hce_sideSpread = 2; hce_sideRange = 1400;
-		hce_sideRest = 80; hce_sideSound = "HCE/Gorgon/Needler"; hce_sideFlash = "FF60E0"; hce_sideAt = (30, 14, 78); hce_sideOnly = true;
+		hce_sideRest = 80; hce_sideSound = "HCE/Gorgon/Needler"; hce_sideFlash = "FF60E0"; hce_sideAt = (30, 14, 78);
 	}
 	override int HCE_MachineSize() { return 2; }
 	override int HCE_MachineWreckAfter() { return 83; }
@@ -94,4 +97,28 @@ class HCE_Gorgon : HCE_LocustBase
 		}
 		return 30;
 	}
+}
+
+// the Gorgon's Ballista needle: HDE's Needle Ballista's, but the splinters its blast throws out fly straight (the
+// user's "Disable the tracking of the splinter needles that come out after the resulting explosion so it's fair to
+// fight against"): HDE's are Needler needles, which home. They carry the needle's own damage scale.
+class HCE_GorgonBallista : HCE_BallistaNeedle
+{
+	override void OnSuperCombine(Actor victim)
+	{
+		A_StartSound("Halo/Weapons/NeedlerJavelin/SuperCombine", flags: CHAN_AUTO);
+		A_QuakeEx(4, 6, 4, 35, 0, 1028, "", QF_SCALEUP | QF_SCALEDOWN);
+		for(int i = 0; i < needleExplodeCount; i++)
+		{
+			let needle = HaloNeedleProjectile(HaloMath.FireProjectile("HCE_GorgonSplinter", pos, frandom[NeedlerRNG](0, 360), frandom[NeedlerRNG](-90, 90)));
+			if(!needle) continue;
+			needle.target = target; needle.DamageMultiply = DamageMultiply;
+			needle.excludeCollisions.Push(victim);
+			needle.GiveInventory("I_NeedleCollisionFixer", 1);
+		}
+	}
+}
+class HCE_GorgonSplinter : HaloNeedler_Proj
+{
+	Default { HaloNeedleProjectile.NeedleHomRange 0; }
 }

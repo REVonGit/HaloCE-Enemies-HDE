@@ -1,4 +1,4 @@
-// Halo Wars' Bomber and Thrasher forms (generator/flood_hw.py)
+// Halo Wars' Flood forms, the game's and the Leader Overhaul Mod's (generator/flood_hw.py)
 Model HCE_FloodBomber
 {
 	Path "models/hce/FloodBomber"
@@ -28,6 +28,102 @@ Model HCE_BossBaronFloodThrasher
 	Path "models/hce/FloodThrasher"
 	Model 0 "FloodThrasher.iqm"
 	SurfaceSkin 0 0 "skins/floodthrasher.png"
+	Scale 1.0 1.0 1.2
+	UseActorPitch
+	UseActorRoll
+	BaseFrame
+	FrameIndex HCEM A 0 0
+}
+
+Model HCE_FloodTank
+{
+	Path "models/hce/FloodTank"
+	Model 0 "FloodTank.iqm"
+	SurfaceSkin 0 0 "skins/floodtank.png"
+	Scale 1.0 1.0 1.2
+	UseActorPitch
+	UseActorRoll
+	BaseFrame
+	FrameIndex HCEM A 0 0
+}
+
+Model HCE_FloodStalker
+{
+	Path "models/hce/FloodStalker"
+	Model 0 "FloodStalker.iqm"
+	SurfaceSkin 0 0 "skins/floodstalker.png"
+	Scale 1.0 1.0 1.2
+	UseActorPitch
+	UseActorRoll
+	BaseFrame
+	FrameIndex HCEM A 0 0
+}
+
+Model HCE_FloodRanged
+{
+	Path "models/hce/FloodRanged"
+	Model 0 "FloodRanged.iqm"
+	SurfaceSkin 0 0 "skins/floodranged.png"
+	Scale 1.0 1.0 1.2
+	UseActorPitch
+	UseActorRoll
+	BaseFrame
+	FrameIndex HCEM A 0 0
+}
+
+Model HCE_FloodInfestor
+{
+	Path "models/hce/FloodInfestor"
+	Model 0 "FloodInfestor.iqm"
+	SurfaceSkin 0 0 "skins/floodinfestor.png"
+	Scale 1.0 1.0 1.2
+	UseActorPitch
+	UseActorRoll
+	BaseFrame
+	FrameIndex HCEM A 0 0
+}
+
+Model HCE_FloodSpawner
+{
+	Path "models/hce/FloodSpawner"
+	Model 0 "FloodSpawner.iqm"
+	SurfaceSkin 0 0 "skins/floodspawner.png"
+	Scale 1.0 1.0 1.2
+	UseActorPitch
+	UseActorRoll
+	BaseFrame
+	FrameIndex HCEM A 0 0
+}
+
+Model HCE_FloodSeeder
+{
+	Path "models/hce/FloodSeeder"
+	Model 0 "FloodSeeder.iqm"
+	SurfaceSkin 0 0 "skins/floodseeder.png"
+	Scale 1.0 1.0 1.2
+	UseActorPitch
+	UseActorRoll
+	BaseFrame
+	FrameIndex HCEM A 0 0
+}
+
+Model HCE_FloodAbomination
+{
+	Path "models/hce/FloodAbomination"
+	Model 0 "FloodAbomination.iqm"
+	SurfaceSkin 0 0 "skins/floodabomination.png"
+	Scale 1.0 1.0 1.2
+	UseActorPitch
+	UseActorRoll
+	BaseFrame
+	FrameIndex HCEM A 0 0
+}
+
+Model HCE_BossCyberdemonFloodAbomination
+{
+	Path "models/hce/FloodAbomination"
+	Model 0 "FloodAbomination.iqm"
+	SurfaceSkin 0 0 "skins/floodabomination.png"
 	Scale 1.0 1.0 1.2
 	UseActorPitch
 	UseActorRoll

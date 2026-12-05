@@ -1,4 +1,4 @@
-"""devtools/flood_hw_view.py NAME OUT.png: a flood_hw.py body (FloodBomber, FloodThrasher) in frames of each clip."""
+"""devtools/flood_hw_view.py NAME OUT.png: a flood_hw.py body (FloodBomber, FloodThrasher, FloodTank, ...) in frames of each clip."""
 import sys, os
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [os.path.join(HERE, '..', 'generator'), os.path.join(HERE, '..', 'generator', 'lib')]
 from PIL import Image

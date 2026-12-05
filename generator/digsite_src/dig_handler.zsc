@@ -15,8 +15,9 @@ class HCE_DigsiteHandler : EventHandler
 		"ChaingunGuy",    "0.15 0.20 0.25", "HCE_SlugManParticleBeam*3 HCE_EliteMinorPlasmaCarbine*2 HCE_EliteMinorPulseCarbine*2 HCE_JackalMarksmanPlasmaCarbine*2 HCE_JackalMarksmanPulseCarbine*1 HCE_EliteMajorPlasmaCarbine*1",
 		// melee charger: the Blind Wolf is the Pinky's replacement (always, while this add-on is loaded);
 		// the Drinol is the Cyberdemon boss only
-		// (once the Flood is out, now and then Halo Wars' Thrasher form: the Flood pack's, hce_flood_hw.zsc)
-		"Demon",          "0.04 0.07 0.10", "HCE_FloodThrasher*1",
+		// (once the Flood is out, now and then Halo Wars' Thrasher form and the Leader Overhaul Mod's Stalker and
+		// Infestor forms: the Flood pack's, hce_flood_hw.zsc)
+		"Demon",          "0.08 0.12 0.16", "HCE_FloodStalker*2 HCE_FloodThrasher*1 HCE_FloodInfestor*1",
 		"Demon",          "1 1 1",          "HCE_BlindWolf*1",
 		"Spectre",        "0.25 0.30 0.35", "HCE_BlindWolf*1",
 		// Hell Knight: Halo 2 Brute Minors and Majors first, then the carbine Elites
@@ -36,10 +37,12 @@ class HCE_DigsiteHandler : EventHandler
 		"LostSoul",       "0.20 0.25 0.30", "HCE_DronePlasmaPistol*6 HCE_DroneNeedler*4 HCE_DronePlasmaRifle*2 HCE_DroneSpiker*2 HCE_DroneMajorPlasmaPistol*1 HCE_DroneMajorNeedler*1",
 		// Pain Elemental: always the Engineer while this add-on is loaded (a harmless floater that bursts
 		// into charged plasma grenades when killed); once the Flood is out, half of them Halo Wars' Bomber form (what
-		// an Engineer the Flood takes becomes: it drops infection forms)
-		"PainElemental",  "0.5 0.5 0.5",    "HCE_FloodBomber*1",
+		// an Engineer the Flood takes becomes: it drops infection forms), a few of those the Spawner form
+		"PainElemental",  "0.5 0.5 0.5",    "HCE_FloodBomber*3 HCE_FloodSpawner*1",
 		"PainElemental",  "1 1 1",          "HCE_Engineer*1",
-		// boss: the Drinol war beast always takes the Cyberdemon's place (chance 1 = always, unless spawns are 0)
+		// boss: the Drinol war beast takes the Cyberdemon's place (chance 1 = always, unless spawns are 0); once the
+		// Flood is out, on normal and hard, now and then the Flood Abomination does (hce_flood_hw.zsc)
+		"Cyberdemon",     "0 0.25 0.33",    "HCE_BossCyberdemonFloodAbomination*1",
 		"Cyberdemon",     "1 1 1",          "HCE_BossCyberdemonDrinol*1"
 	};
 

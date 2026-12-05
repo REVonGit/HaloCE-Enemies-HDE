@@ -22,12 +22,17 @@ def load(path):
     def arr(o): n, _, off = struct.unpack('<IIQ', cd[o:o+16]); return n, off
     ns, so = arr(0x40); nb, bo = arr(0x50)
     bones = []
+    rel = bo if nb and struct.unpack('<Q', cd[bo:bo+8])[0] < bo + nb * 80 else 0     # (a modders' exporter's file: its names are counted from the bones' start)
     for b in range(nb):
         o = bo + b * 80
-        np_ = struct.unpack('<Q', cd[o:o+8])[0]
-        if np_ < bo + nb * 80: np_ += bo                   # (a modders' exporter's file: its names are counted from the bones' start)
+        np_ = struct.unpack('<Q', cd[o:o+8])[0] + rel
         bones.append(dict(name=cs(np_), mat=np.array(struct.unpack('<16f', cd[o+8:o+72])).reshape(4, 4),
                           parent=struct.unpack('<i', cd[o+72:o+76])[0]))
+    if rel and nb > 2 and not bones[2]['name']:             # (and one whose first name overran its 32 bytes, pushing the rest along)
+        p0 = struct.unpack('<Q', cd[bo:bo+8])[0] + rel; k = 0
+        while cd[p0 + 64 + k] == 0: k += 1
+        bones[0]['name'] = cd[p0:p0+32+k].decode('latin1')
+        for b in range(1, nb): bones[b]['name'] = cs(p0 + 32 * b + k)
     vb = ch[0x702]; ib = np.frombuffer(ch[0x701], dtype='<u2')
     secs = []
     for s in range(ns):

@@ -77,6 +77,16 @@ class HCE_FloodHWBase : HaloDoom_EnemyBase abstract
 	override vector3 HCE_AnimMove(Name anim) { return (0, 0, 0); }
 	override vector3 HCE_MuzzleAt(Name anim) { return hce_gunOffset; }
 
+	// Halo Wars' own sounds (HCE/FloodHW/..., flood_hw.py SOUNDS) over the borrowed voice: its death cry in place of the
+	// voice's death lines, and its blow landing
+	virtual String HCE_HWDeath() { return "HCE/FloodHW/Death"; }      // ("": none, it bursts)
+	override Sound HCE_MeleeSound() { return "HCE/FloodHW/Impact"; }
+	override void HCE_Say(Name ev, double chance, int cooldown, bool force)
+	{
+		if(ev == 'Death' || ev == 'DeathHard') { String d = HCE_HWDeath(); if(d.Length() > 0) A_StartSound(d, CHAN_VOICE, 0, 1.0, 0.6); return; }
+		Super.HCE_Say(ev, chance, cooldown, force);
+	}
+
 	// n infection forms let out round it, as long as the map holds fewer than the Bomber's pods' cap
 	void HCE_HWForms(int n)
 	{
@@ -139,7 +149,7 @@ class HCE_FloodBomber : HCE_FloodHWBase
 		HaloDoom_EnemyBase.HCE_Shield 0, 3.0, 4.0;
 		HaloDoom_EnemyBase.HCE_FlyHeight 96;
 		HaloDoom_EnemyBase.HCE_FirePattern 2, 3, 30, 3.00, 5.00, 0;
-		HaloDoom_EnemyBase.HCE_FireSounds "", "", "", "HCE/FloodCarrier/PopGore";
+		HaloDoom_EnemyBase.HCE_FireSounds "HCE/FloodHW/Artillery", "", "", "";
 		HaloDoom_EnemyBase.HCE_Voices "FloodCarrier";
 		+HaloDoom_EnemyBase.HCE_Flying
 		+HaloDoom_EnemyBase.HCE_Lobbed
@@ -177,7 +187,8 @@ class HCE_FloodBomber : HCE_FloodHWBase
 	// grenade, a rocket or fire burns them up with it
 	override bool HCE_BurstsOnDeath() { return true; }
 	override int, double HCE_BlastPower() { return 40, 128; }
-	override Sound HCE_PopSound() { return "HCE/FloodCarrier/Pop"; }
+	override Sound HCE_PopSound() { return "HCE/FloodHW/Burst"; }
+	override String HCE_HWDeath() { return ""; }
 	override void HCE_OnDetonate()
 	{
 		A_StartSound("HCE/FloodCarrier/PopGore", CHAN_AUTO, CHANF_OVERLAP, 0.9);
@@ -222,7 +233,7 @@ class HCE_FloodBomberPod : Actor
 	}
 	void Hatch()
 	{
-		A_StartSound("HCE/FloodInfection/Pop", CHAN_BODY, CHANF_OVERLAP, 0.7);
+		A_StartSound("HCE/FloodHW/PodOpen", CHAN_BODY, CHANF_OVERLAP, 0.7);
 		for(int i = 0; i < 8; i++)
 			A_SpawnParticle("B8A060", 0, random(15, 30), random(3, 5), frandom(0, 360), 0, 0, 6, frandom(-2, 2), frandom(-2, 2), frandom(0, 3), 0, 0, -0.2);
 		Name n = 'HCE_FloodInfection';
@@ -290,6 +301,7 @@ class HCE_FloodThrasher : HCE_FloodHWBase
 	override String HCE_ModelPath() { return "models/hce/FloodThrasher"; }
 	override Name HCE_ModelFile() { return 'FloodThrasher.iqm'; }
 	override Name HCE_StepSet() { return 'brute'; }
+	override String HCE_HWDeath() { return "HCE/FloodHW/DeathBig"; }
 	// the IQM's clips (generator/flood_hw.py): the run is its charge (the AI's flee kind is the all-out run)
 	override Name HCE_AnimName(int kind)
 	{
@@ -379,6 +391,7 @@ class HCE_FloodTank : HCE_FloodHWBase
 	override String HCE_ModelPath() { return "models/hce/FloodTank"; }
 	override Name HCE_ModelFile() { return 'FloodTank.iqm'; }
 	override Name HCE_StepSet() { return 'brute'; }
+	override String HCE_HWDeath() { return "HCE/FloodHW/DeathBig"; }
 	override Name HCE_AnimName(int kind)
 	{
 		switch(kind)
@@ -629,7 +642,7 @@ class HCE_FloodInfestor : HCE_FloodHWBase
 		if(health > 0 || hce_hwLet || IsFrozen()) return;
 		hce_hwLet = true;
 		if(HCE_Incinerated()) return;
-		A_StartSound("HCE/FloodCarrier/PopGore", CHAN_AUTO, CHANF_OVERLAP, 0.7);
+		A_StartSound("HCE/FloodHW/Burst", CHAN_AUTO, CHANF_OVERLAP, 0.7);
 		HCE_HWForms(random(2, 3));
 	}
 }
@@ -680,6 +693,8 @@ class HCE_FloodSpawner : HCE_FloodHWBase
 	override String HCE_ModelPath() { return "models/hce/FloodSpawner"; }
 	override Name HCE_ModelFile() { return 'FloodSpawner.iqm'; }
 	override Name HCE_StepSet() { return 'None'; }
+	override String HCE_HWDeath() { return "HCE/FloodHW/DeathBig"; }
+	override Sound HCE_MeleeSound() { return "HCE/FloodHW/Tentacle"; }
 	override Name HCE_AnimName(int kind)
 	{
 		switch(kind)
@@ -714,21 +729,21 @@ class HCE_FloodSpawner : HCE_FloodHWBase
 			if(hce_hwLet) return;
 			hce_hwLet = true;
 			if(HCE_Incinerated()) return;
-			A_StartSound("HCE/FloodCarrier/PopGore", CHAN_AUTO, CHANF_OVERLAP, 0.9);
+			A_StartSound("HCE/FloodHW/Burst", CHAN_AUTO, CHANF_OVERLAP, 0.9);
 			HCE_HWForms(random(4, 6));
 			return;
 		}
 		if(hce_hwAt > 0 && level.maptime >= hce_hwAt)
 		{
 			hce_hwAt = 0;
-			A_StartSound("HCE/FloodInfection/Pop", CHAN_AUTO, CHANF_OVERLAP, 0.8);
+			A_StartSound("HCE/FloodHW/PodOpen", CHAN_AUTO, CHANF_OVERLAP, 0.8);
 			HCE_HWForms(3);
 		}
 		if(!hce_hwNext) hce_hwNext = level.maptime + random(3, 6) * 35;
 		if(level.maptime < hce_hwNext || hce_animLock > 0 || !HCE_HWFoe(0, 1600)) return;
 		hce_hwNext = level.maptime + random(8, 12) * 35;
 		int t = HCE_PlayLocked(HCE_A_THROW);
-		if(t > 0) hce_hwAt = level.maptime + t * 55 / 100;
+		if(t > 0) { hce_hwAt = level.maptime + t * 55 / 100; A_StartSound("HCE/FloodHW/Birth", CHAN_5, 0, 0.9); }
 	}
 }
 
@@ -771,6 +786,7 @@ class HCE_FloodSeeder : HCE_FloodHWBase
 		HaloDoom_EnemyBase.HCE_Feign 0.00, 0.0;
 		HaloDoom_EnemyBase.HCE_Shield 0, 3.0, 4.0;
 		HaloDoom_EnemyBase.HCE_FlyHeight 80;
+		HaloDoom_EnemyBase.HCE_FireSounds "HCE/FloodHW/Spit", "", "", "";
 		HaloDoom_EnemyBase.HCE_Voices "FloodCarrier";
 		+HaloDoom_EnemyBase.HCE_Flying
 		+NOGRAVITY
@@ -803,10 +819,10 @@ class HCE_FloodSeeder : HCE_FloodHWBase
 	}
 	override bool HCE_BurstsOnDeath() { return true; }
 	override int, double HCE_BlastPower() { return 20, 96; }
-	override Sound HCE_PopSound() { return "HCE/FloodCarrier/Pop"; }
+	override Sound HCE_PopSound() { return "HCE/FloodHW/Swarm"; }
+	override String HCE_HWDeath() { return ""; }
 	override void HCE_OnDetonate()
 	{
-		A_StartSound("HCE/FloodCarrier/PopGore", CHAN_AUTO, CHANF_OVERLAP, 0.7);
 		if(health <= 0 && HCE_Incinerated()) return;
 		HCE_HWForms(random(1, 2));
 	}
@@ -868,6 +884,8 @@ class HCE_FloodAbomination : HCE_FloodHWBase
 	override String HCE_ModelPath() { return "models/hce/FloodAbomination"; }
 	override Name HCE_ModelFile() { return 'FloodAbomination.iqm'; }
 	override Name HCE_StepSet() { return 'brute'; }
+	override String HCE_HWDeath() { return "HCE/FloodHW/DeathBig"; }
+	override Sound HCE_MeleeSound() { return "HCE/FloodHW/Tentacle"; }
 	override Name HCE_AnimName(int kind)
 	{
 		switch(kind)
@@ -897,6 +915,7 @@ class HCE_FloodAbomination : HCE_FloodHWBase
 	void HCE_AbomSlam()
 	{
 		A_StartSound("HCE/Scarab/Step", CHAN_AUTO, CHANF_OVERLAP, 1.0, 0.5, 0.8);
+		A_StartSound("HCE/FloodHW/Impact", CHAN_AUTO, CHANF_OVERLAP, 1.0, 0.5, 0.7);
 		A_QuakeEx(2, 2, 3, 18, 0, 900, "", QF_SCALEDOWN);
 		for(int i = 0; i < 24; i++)
 			A_SpawnParticle("7A7048", 0, random(20, 40), random(8, 14), i * 15, 40, 0, 4, frandom(4, 9), 0, frandom(1, 4), 0, 0, -0.15);
@@ -916,7 +935,7 @@ class HCE_FloodAbomination : HCE_FloodHWBase
 	void HCE_AbomPods()
 	{
 		if(!target) return;
-		A_StartSound("HCE/FloodCarrier/PopGore", CHAN_AUTO, CHANF_OVERLAP, 1.0, 0.5);
+		A_StartSound("HCE/FloodHW/Artillery", CHAN_AUTO, CHANF_OVERLAP, 1.0, 0.5);
 		vector3 from = pos + (AngleToVector(angle) * 40, height * 0.8);
 		for(int i = -1; i <= 1; i++)
 		{

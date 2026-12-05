@@ -283,7 +283,27 @@ BESTIARY = ["E\tHCE_FloodBomber\tFlood\tBomber Form\tBomber Form\tHU8Q\tFloodBom
             "with arms like trees, rears and slams the ground to throw back everything near it, and from a distance heaves pods "
             "of infection forms at its enemy. It takes a great deal of killing. Stay out of the slam, stay moving, and do not "
             "let the forms it throws pile up behind you."]
+# Their sounds: Halo Wars' own Flood events (its Sounds.pck, by the names the units' .vis files and the game's sound table
+# give; Wwise Vorbis decoded with hcs64's ww2ogg, as the Scarab's were), in "Raw Assets/Halo Wars Flood/Sounds" as
+# <event>_<n>.wem and .ogg. The game's event, the files it has, the pack's name for the set (HCE/FloodHW/<Name>,
+# sounds/hce_flood_hw/<name>_<n>.ogg). The mod's units have no sounds of their own: their .vis files name these.
+SOUNDS = [('play_flood_impact', 3, 'Impact'), ('play_tentacle_attack', 3, 'Tentacle'), ('play_flood_artillery_attack', 2, 'Artillery'),
+          ('ani_flyflood_attack_spit', 1, 'Spit'), ('play_death_infected_marine', 5, 'Death'), ('play_death_infected_carrier', 3, 'DeathBig'),
+          ('play_death_egg_stalk_egg', 2, 'Burst'), ('play_death_flood_swarm', 4, 'Swarm'), ('play_infected_marine_birth', 7, 'Birth'),
+          ('play_flood_pod_open', 7, 'PodOpen')]
+def sndinfo():
+    out = "// Halo Wars' Flood sounds (generator/flood_hw.py)\n"
+    for ev, n, name in SOUNDS:
+        ids = ['HCE/FloodHW/%s/%d' % (name, i) for i in range(n)]
+        out += ''.join('%s "sounds/hce_flood_hw/%s_%d.ogg"\n' % (x, name.lower(), i) for i, x in enumerate(ids))
+        out += ('$random HCE/FloodHW/%s { %s }\n' % (name, ' '.join(ids)) if n > 1 else '$alias HCE/FloodHW/%s %s\n' % (name, ids[0]))
+        out += '$rolloff HCE/FloodHW/%s 200 1600\n' % name
+    return out + '$limit HCE/FloodHW/Impact 4\n$limit HCE/FloodHW/PodOpen 4\n$limit HCE/FloodHW/Spit 4\n'
 def install():
+    os.makedirs(os.path.join(PACK, 'sounds', 'hce_flood_hw'), exist_ok=True)
+    for ev, n, name in SOUNDS:
+        for i in range(n): shutil.copy(os.path.join(RAW, 'Sounds', '%s_%d.ogg' % (ev, i)), os.path.join(PACK, 'sounds', 'hce_flood_hw', '%s_%d.ogg' % (name.lower(), i)))
+    open(os.path.join(PACK, 'sndinfo.flood_hw'), 'w').write(sndinfo())
     open(os.path.join(PACK, 'modeldef.hce_flood_hw'), 'w').write(MODELDEF); open(os.path.join(PACK, 'gldefs.hce_flood_hw'), 'w').write(GLDEFS)
     shutil.copy(os.path.join(HERE, 'pack', 'ZScript', 'HaloCE', 'hce_flood_hw.zsc'), os.path.join(PACK, 'ZScript', 'HaloCE', 'hce_flood_hw.zsc'))
     def patch(fn, has, fix):

@@ -1,0 +1,61 @@
+// Halo Wars' Flood sounds (generator/flood_hw.py)
+HCE/FloodHW/Impact/0 "sounds/hce_flood_hw/impact_0.ogg"
+HCE/FloodHW/Impact/1 "sounds/hce_flood_hw/impact_1.ogg"
+HCE/FloodHW/Impact/2 "sounds/hce_flood_hw/impact_2.ogg"
+$random HCE/FloodHW/Impact { HCE/FloodHW/Impact/0 HCE/FloodHW/Impact/1 HCE/FloodHW/Impact/2 }
+$rolloff HCE/FloodHW/Impact 200 1600
+HCE/FloodHW/Tentacle/0 "sounds/hce_flood_hw/tentacle_0.ogg"
+HCE/FloodHW/Tentacle/1 "sounds/hce_flood_hw/tentacle_1.ogg"
+HCE/FloodHW/Tentacle/2 "sounds/hce_flood_hw/tentacle_2.ogg"
+$random HCE/FloodHW/Tentacle { HCE/FloodHW/Tentacle/0 HCE/FloodHW/Tentacle/1 HCE/FloodHW/Tentacle/2 }
+$rolloff HCE/FloodHW/Tentacle 200 1600
+HCE/FloodHW/Artillery/0 "sounds/hce_flood_hw/artillery_0.ogg"
+HCE/FloodHW/Artillery/1 "sounds/hce_flood_hw/artillery_1.ogg"
+$random HCE/FloodHW/Artillery { HCE/FloodHW/Artillery/0 HCE/FloodHW/Artillery/1 }
+$rolloff HCE/FloodHW/Artillery 200 1600
+HCE/FloodHW/Spit/0 "sounds/hce_flood_hw/spit_0.ogg"
+$alias HCE/FloodHW/Spit HCE/FloodHW/Spit/0
+$rolloff HCE/FloodHW/Spit 200 1600
+HCE/FloodHW/Death/0 "sounds/hce_flood_hw/death_0.ogg"
+HCE/FloodHW/Death/1 "sounds/hce_flood_hw/death_1.ogg"
+HCE/FloodHW/Death/2 "sounds/hce_flood_hw/death_2.ogg"
+HCE/FloodHW/Death/3 "sounds/hce_flood_hw/death_3.ogg"
+HCE/FloodHW/Death/4 "sounds/hce_flood_hw/death_4.ogg"
+$random HCE/FloodHW/Death { HCE/FloodHW/Death/0 HCE/FloodHW/Death/1 HCE/FloodHW/Death/2 HCE/FloodHW/Death/3 HCE/FloodHW/Death/4 }
+$rolloff HCE/FloodHW/Death 200 1600
+HCE/FloodHW/DeathBig/0 "sounds/hce_flood_hw/deathbig_0.ogg"
+HCE/FloodHW/DeathBig/1 "sounds/hce_flood_hw/deathbig_1.ogg"
+HCE/FloodHW/DeathBig/2 "sounds/hce_flood_hw/deathbig_2.ogg"
+$random HCE/FloodHW/DeathBig { HCE/FloodHW/DeathBig/0 HCE/FloodHW/DeathBig/1 HCE/FloodHW/DeathBig/2 }
+$rolloff HCE/FloodHW/DeathBig 200 1600
+HCE/FloodHW/Burst/0 "sounds/hce_flood_hw/burst_0.ogg"
+HCE/FloodHW/Burst/1 "sounds/hce_flood_hw/burst_1.ogg"
+$random HCE/FloodHW/Burst { HCE/FloodHW/Burst/0 HCE/FloodHW/Burst/1 }
+$rolloff HCE/FloodHW/Burst 200 1600
+HCE/FloodHW/Swarm/0 "sounds/hce_flood_hw/swarm_0.ogg"
+HCE/FloodHW/Swarm/1 "sounds/hce_flood_hw/swarm_1.ogg"
+HCE/FloodHW/Swarm/2 "sounds/hce_flood_hw/swarm_2.ogg"
+HCE/FloodHW/Swarm/3 "sounds/hce_flood_hw/swarm_3.ogg"
+$random HCE/FloodHW/Swarm { HCE/FloodHW/Swarm/0 HCE/FloodHW/Swarm/1 HCE/FloodHW/Swarm/2 HCE/FloodHW/Swarm/3 }
+$rolloff HCE/FloodHW/Swarm 200 1600
+HCE/FloodHW/Birth/0 "sounds/hce_flood_hw/birth_0.ogg"
+HCE/FloodHW/Birth/1 "sounds/hce_flood_hw/birth_1.ogg"
+HCE/FloodHW/Birth/2 "sounds/hce_flood_hw/birth_2.ogg"
+HCE/FloodHW/Birth/3 "sounds/hce_flood_hw/birth_3.ogg"
+HCE/FloodHW/Birth/4 "sounds/hce_flood_hw/birth_4.ogg"
+HCE/FloodHW/Birth/5 "sounds/hce_flood_hw/birth_5.ogg"
+HCE/FloodHW/Birth/6 "sounds/hce_flood_hw/birth_6.ogg"
+$random HCE/FloodHW/Birth { HCE/FloodHW/Birth/0 HCE/FloodHW/Birth/1 HCE/FloodHW/Birth/2 HCE/FloodHW/Birth/3 HCE/FloodHW/Birth/4 HCE/FloodHW/Birth/5 HCE/FloodHW/Birth/6 }
+$rolloff HCE/FloodHW/Birth 200 1600
+HCE/FloodHW/PodOpen/0 "sounds/hce_flood_hw/podopen_0.ogg"
+HCE/FloodHW/PodOpen/1 "sounds/hce_flood_hw/podopen_1.ogg"
+HCE/FloodHW/PodOpen/2 "sounds/hce_flood_hw/podopen_2.ogg"
+HCE/FloodHW/PodOpen/3 "sounds/hce_flood_hw/podopen_3.ogg"
+HCE/FloodHW/PodOpen/4 "sounds/hce_flood_hw/podopen_4.ogg"
+HCE/FloodHW/PodOpen/5 "sounds/hce_flood_hw/podopen_5.ogg"
+HCE/FloodHW/PodOpen/6 "sounds/hce_flood_hw/podopen_6.ogg"
+$random HCE/FloodHW/PodOpen { HCE/FloodHW/PodOpen/0 HCE/FloodHW/PodOpen/1 HCE/FloodHW/PodOpen/2 HCE/FloodHW/PodOpen/3 HCE/FloodHW/PodOpen/4 HCE/FloodHW/PodOpen/5 HCE/FloodHW/PodOpen/6 }
+$rolloff HCE/FloodHW/PodOpen 200 1600
+$limit HCE/FloodHW/Impact 4
+$limit HCE/FloodHW/PodOpen 4
+$limit HCE/FloodHW/Spit 4

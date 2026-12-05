@@ -661,7 +661,10 @@ class HCE_RideService : Service
 			// standing muzzle, his body's way in his seat, they came out of the air beside him or inside the vehicle)
 			Array<String> m; stringArg.Split(m, " ");
 			if(m.Size() >= 3) { e.hce_fireFrom = (m[0].ToDouble(), m[1].ToDouble(), m[2].ToDouble()); e.hce_fireFromSet = true; }
-			e.HCE_FireShot();
+			// (no faster from a seat than the gun fires in the player's hands: HCE_GunLimits)
+			e.HCE_GunLimits();
+			if(e.hce_gunTics > 0 && e.hce_gunShotAt > 0 && level.maptime - e.hce_gunShotAt < e.hce_gunTics) { e.hce_fireFromSet = false; return "0"; }
+			e.HCE_FireShot(); e.hce_gunShotAt = level.maptime;
 			e.hce_fireFromSet = false;
 			return "1";
 		}

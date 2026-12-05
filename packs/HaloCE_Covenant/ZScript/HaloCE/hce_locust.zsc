@@ -110,13 +110,21 @@ class HCE_LocustBase : HaloDoom_EnemyBase abstract
 	// the line) opens when it can, and one later than that is warned of again.
 	const LOC_TARGETING = 25;
 	int hce_ctrWarned;
+	// (the targeting call is this warning's alone: finding a foe it had lost, it gives an alert line instead -- the
+	// user's 'for "found a lost foe" just reuse the alert sounds')
+	bool hce_ctrCall;
+	override void HCE_Say(Name ev, double chance, int cooldown, bool force)
+	{
+		if(ev == 'FoundFoe' && !hce_ctrCall) ev = 'Alert';
+		Super.HCE_Say(ev, chance, cooldown, force);
+	}
 	override void HCE_UpdateFiring(double dist)
 	{
 		if(hce_patShotsMax > 0 && hce_shotsLeft <= 0 && hce_chargeTics <= 0 && hce_sepTics <= 1 && !hce_holdFire && hce_projectile != 'None'
 			&& target && hce_canSee && dist <= hce_maxRange && (hce_ctrWarned <= 0 || level.maptime - hce_ctrWarned > 105) && HCE_GunNotReady() <= 0)
 		{
 			hce_ctrWarned = level.maptime;
-			HCE_Say('FoundFoe', 1.0, 35 * 2, true);
+			hce_ctrCall = true; HCE_Say('FoundFoe', 1.0, 35 * 2, true); hce_ctrCall = false;
 			hce_sepTics = LOC_TARGETING + 1;
 		}
 		int was = hce_shotsLeft;

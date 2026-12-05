@@ -1,0 +1,6 @@
+// the Gorgon's skin: the pack's dissolve shader (a hardlight kill)
+material texture "models/hce/Gorgon/skins/gorgon.png"
+{
+	shader "shaders/hce_derez.fp"
+	brightmap "models/hce/brightmap_none.png"
+}

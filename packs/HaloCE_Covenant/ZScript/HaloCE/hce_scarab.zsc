@@ -3,9 +3,9 @@
 //
 // Its body is Halo Wars: Definitive Edition's own (generator/scarab_hw.py: models/hce/Scarab): four legs under an
 // armoured hull, the head with its main gun, a plasma turret on its back. It fights as Halo 3's Scarab does (the
-// user's "port the scarab attacks, and effects from halo 3"; made here in script with HaloDoom Evolved's own
-// effects, not lifted from Halo 3's files):
-//  - the main cannon (HCE_ScarabCannon): two seconds of charging, a green light swelling at the muzzle; then three
+// user's "port the scarab attacks, and effects from halo 3"): made here in script; its sounds are Halo 3's own
+// (out of the game's sound bank) and its damage is by Halo 3's own damage tags (040_voi.map), told at each attack:
+//  - the main cannon (HCE_ScarabCannon): three seconds of charging, a green light swelling at the muzzle; then three
 //    seconds of a thick green beam that starts on the ground short of its enemy and is walked onto and after them,
 //    burning what it crosses and bursting where it strikes. It turns slowly: run across it, not away from it;
 //  - the anti-air battery on its back, on its own clock (HCE_ScarabTurret): bursts of twelve heavy plasma bolts
@@ -13,8 +13,9 @@
 //  - its feet: anything of its enemies' under a foot as it comes down is crushed and thrown, and the ground shakes;
 //  - its death: it struggles and comes down over four seconds with explosions breaking out along its hull, then its
 //    core goes: a white-blue blast that kills what stands near and shakes the whole place.
-// A machine: no blood, no flinching, no voice. Its feet and legs, its turret, its beam and its death sound as Halo
-// Wars' do (sndinfo.scarab).
+// A machine: no blood, no flinching, no voice but its roar when it first sees an enemy. Its cannon, its flak
+// battery, its feet and legs, its engine, its roars and its death sound as Halo 3's do (sndinfo.scarab; scarab_hw.py
+// H3_SOUNDS); the strain of its legs as it falls and its turret's bolts are Halo Wars'.
 //
 // Written by hand (not by build_pack.py): edit it in generator/pack/ZScript/HaloCE; scarab_hw.py's install() copies
 // it into the pack (repo.json keeps the two the same).
@@ -116,13 +117,13 @@ class HCE_ScarabBase : HaloDoom_EnemyBase abstract
 	// the enemy and is walked toward where the enemy is now at SC_SWEEP map units a tic (so it comes onto them, and
 	// follows them slower than they can run). Each tic it burns whatever the line crosses (SC_BURN, through the
 	// difficulty scale) and every SC_BURST_EVERY tics it bursts where it strikes (HCE_ScarabBeamBurst).
-	const SC_CHARGE = 70;
+	const SC_CHARGE = 105;               // (Halo 3's charge sound builds for three seconds)
 	const SC_FIRE = 105;
 	const SC_SHORT = 0.55;
 	const SC_SWEEP = 9.0;
 	const SC_BURN = 7;
 	const SC_BURST_EVERY = 5;
-	int hce_scLastShot, hce_scShot;
+	int hce_scLastShot, hce_scShot; bool hce_scFiring, hce_scRoared, hce_scHum;
 	vector3 hce_scAt;
 	HCE_EnemyLaser hce_scBeam[3];
 	vector3 HCE_ScarabMuzzle() { return Vec3Angle(hce_gunOffset.x, angle, height * 0.5 + hce_gunOffset.z); }
@@ -134,7 +135,7 @@ class HCE_ScarabBase : HaloDoom_EnemyBase abstract
 		if(level.maptime >= hce_gunfireTic) { hce_gunfireTic = level.maptime + 35 * 2; HCE_GunfireHeard(); }
 		vector3 mz = HCE_ScarabMuzzle();
 		int n = hce_scShot++;
-		if(n == 0) A_StartSound("HCE/Scarab/Beam", CHAN_7, 0, 1.0, 0.5);
+		if(n == 0) A_StartSound("HCE/Scarab/Charge", CHAN_7, 0, 1.0, 0.4);
 		if(n < SC_CHARGE)
 		{
 			double k = double(n) / SC_CHARGE;
@@ -150,7 +151,9 @@ class HCE_ScarabBase : HaloDoom_EnemyBase abstract
 				// where the beam first strikes: the ground, short of them
 				vector3 d = level.Vec3Diff(mz, target.pos);
 				hce_scAt = level.Vec3Offset(mz, (d.xy * SC_SHORT, 0)); hce_scAt.z = target.floorz;
-				A_StartSound("Halo/Weapons/Fuelrod/Explosion", CHAN_AUTO, CHANF_OVERLAP, 0.8, 0.4, 1.4);
+				// the beam opens: Halo 3's fire-in, then its loop held for as long as the beam is (Tick lets it go)
+				A_StartSound("HCE/Scarab/FireIn", CHAN_AUTO, CHANF_OVERLAP, 1.0, 0.4);
+				A_StartSound("HCE/Scarab/FireLoop", CHAN_7, CHANF_LOOPING, 0.9, 0.4); hce_scFiring = true;
 				A_QuakeEx(2, 2, 2, 20, 0, 900, "", QF_SCALEDOWN);
 			}
 			return;
@@ -203,6 +206,7 @@ class HCE_ScarabBase : HaloDoom_EnemyBase abstract
 			hce_scTurretWait = 12;
 			if(!hce_canSee || !CheckSight(target)) return;
 			hce_scTurretLeft = SC_TURRET_SHOTS;
+			A_StartSound("HCE/Scarab/Flak", CHAN_AUTO, CHANF_OVERLAP, 0.9, 0.5);        // (Halo 3's battery, once a burst)
 		}
 		class<Actor> pc = SC_TURRET_SHOT;
 		if(!pc) return;
@@ -213,14 +217,14 @@ class HCE_ScarabBase : HaloDoom_EnemyBase abstract
 		hce_fireFromSet = false;
 		if(shot) { shot = HCE_ScaleShot(shot); if(shot) shot.scale *= 1.5; }
 		A_SpawnParticle("A0C8FF", SPF_FULLBRIGHT, 3, 26, 0, from.x - pos.x, from.y - pos.y, from.z - pos.z);
-		A_StartSound("HCE/Scarab/Turret", CHAN_AUTO, CHANF_OVERLAP, 0.8, 0.7);
+		A_StartSound("HCE/Scarab/Turret", CHAN_AUTO, CHANF_OVERLAP, 0.5, 0.7);
 		hce_scTurretWait = --hce_scTurretLeft > 0 ? SC_TURRET_GAP : SC_TURRET_REST + random(0, SC_TURRET_REST / 2);
 	}
 
 	// ---- its feet (Halo 3's): each foot that comes down shakes the ground, and crushes and throws whatever of its
 	// enemies stands under the walker (within SC_STOMP_REACH of its middle, on its level): SC_STOMP damage.
 	const SC_STOMP_REACH = 150;
-	const SC_STOMP = 40;
+	const SC_STOMP = 40;                 // (Halo 3's scarab_step: 40 to 80)
 	void HCE_ScarabStomp()
 	{
 		A_QuakeEx(1, 1, 2, 10, 0, 700, "", QF_SCALEDOWN);
@@ -241,13 +245,13 @@ class HCE_ScarabBase : HaloDoom_EnemyBase abstract
 	// ---- its death (Halo 3's): through the four seconds it takes to come down, explosions break out along the hull;
 	// when it has come down (the wreck's burst hides the body) the core goes: a white-blue blast, SC_CORE damage out
 	// to SC_CORE_REACH, the ground shaking far off.
-	const SC_CORE = 400;
+	const SC_CORE = 250;                 // (Halo 3's scarab_death_explosion: 25 at its edge, 250 at its heart)
 	const SC_CORE_REACH = 448;
 	int hce_scDeadTics; bool hce_scBoom;
 	void HCE_ScarabDying()
 	{
 		int t = hce_scDeadTics++;
-		if(t == 0) { A_StartSound("HCE/Scarab/Struggle", CHAN_5, 0, 1.0, 0.5); A_StartSound("HCE/Scarab/Death", CHAN_6, 0, 1.0, 0.4); }
+		if(t == 0) { A_StopSound(CHAN_7); A_StartSound("HCE/Scarab/Struggle", CHAN_5, 0, 1.0, 0.5); A_StartSound("HCE/Scarab/DeathRoar", CHAN_6, 0, 1.0, 0.3); }
 		if(!bInvisible)
 		{
 			if(t % 9 == 4)
@@ -257,6 +261,7 @@ class HCE_ScarabBase : HaloDoom_EnemyBase abstract
 				vector3 at = Vec3Offset(frandom(-80, 80), frandom(-80, 80), frandom(20, 100));
 				let e = ec ? Spawn(ec, at, ALLOW_REPLACE) : null;
 				if(e) { e.target = self; e.scale *= 0.5; }
+				if((t / 9) % 3 == 0) A_StartSound("HCE/Scarab/Break", CHAN_AUTO, CHANF_OVERLAP, 0.9, 0.4);
 				for(int i = 0; i < 10; i++)
 					A_SpawnParticle("A0D0FF", SPF_FULLBRIGHT, random(10, 20), random(4, 8), frandom(0, 360), at.x - pos.x, at.y - pos.y, at.z - pos.z, frandom(-4, 4), frandom(-4, 4), frandom(0, 6), 0, 0, -0.3);
 			}
@@ -274,6 +279,7 @@ class HCE_ScarabBase : HaloDoom_EnemyBase abstract
 			let e = ec ? Spawn(ec, Vec3Offset(i == 0 ? 0 : frandom(-70, 70), i == 0 ? 0 : frandom(-70, 70), 30 + 30 * i), ALLOW_REPLACE) : null;
 			if(e) { e.target = self; e.scale *= i == 0 ? 2.5 : 1.5; }
 		}
+		A_StartSound("HCE/Scarab/Destroyed", CHAN_6, 0, 1.0, 0.2);
 		A_Explode(SC_CORE, SC_CORE_REACH, XF_NOTMISSILE, true, 128, damagetype: 'Explosive');
 		A_QuakeEx(4, 4, 4, 50, 0, 2400, "", QF_SCALEDOWN);
 		for(int i = 0; i < 80; i++)
@@ -283,22 +289,31 @@ class HCE_ScarabBase : HaloDoom_EnemyBase abstract
 		}
 	}
 
-	// ---- its steps (Halo Wars' own): four feet to a stride of 152 map units; each foot that comes down, the game's
-	// footfall (and the stomp, above), and with every other one a leg's lifting whine
+	// ---- its steps (Halo 3's own sounds): four feet to a stride of 152 map units; each foot that comes down, the
+	// game's footfall (and the stomp, above), and with every other one its legs' servos
 	vector2 hce_scLast; double hce_scAcc; int hce_scFoot;
 	override void Tick()
 	{
 		Super.Tick();
 		if(IsFrozen()) return;
 		if(health <= 0) { HCE_ScarabDying(); return; }
+		// the cannon's loop let go a few tics after its last tic of beam, with Halo 3's fire-out
+		if(hce_scFiring && level.maptime - hce_scLastShot > 3)
+		{
+			hce_scFiring = false;
+			A_StopSound(CHAN_7); A_StartSound("HCE/Scarab/FireOut", CHAN_AUTO, CHANF_OVERLAP, 0.9, 0.4);
+		}
+		// its engine, always; and its roar, once, when it first has an enemy
+		if(!hce_scHum) { hce_scHum = true; A_StartSound("HCE/Scarab/Engine", CHAN_6, CHANF_LOOPING, 0.35, 0.8); }
+		if(!hce_scRoared && target && hce_canSee) { hce_scRoared = true; A_StartSound("HCE/Scarab/Roar", CHAN_5, 0, 1.0, 0.25); }
 		HCE_ScarabTurret();
 		double d = (pos.xy - hce_scLast).Length(); hce_scLast = pos.xy;
 		if(d < 0.5 || d > 40 || pos.z > floorz + 2) return;
 		hce_scAcc += d;
 		if(hce_scAcc < 38) return;
 		hce_scAcc = 0;
-		A_StartSound("HCE/Scarab/Step", CHAN_AUTO, CHANF_OVERLAP, 0.9, 0.6, frandom(0.92, 1.08));
-		if(++hce_scFoot & 1) A_StartSound("HCE/Scarab/StepUp", CHAN_AUTO, CHANF_OVERLAP, 0.45, 0.8);
+		A_StartSound("HCE/Scarab/Step", CHAN_AUTO, CHANF_OVERLAP, 0.9, 0.5, frandom(0.94, 1.06));
+		if(++hce_scFoot & 1) A_StartSound("HCE/Scarab/Servo", CHAN_AUTO, CHANF_OVERLAP, 0.5, 0.7);
 		HCE_ScarabStomp();
 	}
 }
@@ -319,11 +334,11 @@ class HCE_ScarabBeamBurst : Actor
 	Spawn:
 		TNT1 A 0 NoDelay
 		{
-			A_Explode(24, 112, 0, false, 32, damagetype: 'Fire');
+			A_Explode(30, 112, 0, false, 32, damagetype: 'Fire');      // (Halo 3's head_turret_beam: 30 to 45 a hit)
 			for(int i = 0; i < 14; i++)
 				A_SpawnParticle(i & 1 ? "60FF70" : "D0FFD0", SPF_FULLBRIGHT, random(12, 26), random(5, 12), frandom(0, 360), 0, 0, 4, frandom(1, 6), 0, frandom(1, 7), 0, 0, -0.3);
 			A_SpawnParticle("90FF90", SPF_FULLBRIGHT, 4, 70, 0, 0, 0, 8);
-			if(random(0, 2) == 0) A_StartSound("Halo/Weapons/Fuelrod/Explosion", CHAN_BODY, CHANF_OVERLAP, 0.45, 0.6, frandom(1.2, 1.5));
+			if(random(0, 2) == 0) A_StartSound("HCE/Scarab/Impact", CHAN_BODY, CHANF_OVERLAP, 0.8, 0.5);
 		}
 		TNT1 A 4;
 		Stop;
@@ -364,7 +379,7 @@ class HCE_Scarab : HCE_ScarabBase
 		HaloDoom_EnemyBase.HCE_Shield 0, 3.0, 4.0;
 		HaloDoom_EnemyBase.HCE_FlyHeight 0;
 		// (a burst is the cannon's whole go: 70 tics of charge and 105 of beam; 3 to 4.5 s between)
-		HaloDoom_EnemyBase.HCE_FirePattern 175, 175, 1, 3.00, 4.50, 0;
+		HaloDoom_EnemyBase.HCE_FirePattern 210, 210, 1, 3.00, 4.50, 0;
 		HaloDoom_EnemyBase.HCE_FireSounds "", "", "", "";
 	}
 }

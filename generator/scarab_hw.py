@@ -41,8 +41,16 @@ MODELS = [('scarab_damaged_01', None), ('scarab_head_01', 'head'), ('scarab_rear
 CLIPS = [('idle', 'idle_02', True), ('walk', 'walk_04', True), ('death', 'death_01', False)]
 RANKS = [('scarab', (138, 58, 200), (0, 1), 1.75)]
 # the game's event, the files it has, the pack's name for the set (sounds/hce_scarab/<name>_<n>.ogg, HCE/Scarab/<Name>)
-SOUNDS = [('play_scarab_footstep_up', 5, 'StepUp'), ('ani_scarab_footstep', 7, 'Step'), ('play_ani_scarab_struggle_02', 2, 'Struggle'),
-          ('play_death_large_lowpass', 2, 'Death'), ('play_cov_ghost_plasma_cannon', 1, 'Turret'), ('play_cov_scarab_beam', 2, 'Beam')]
+SOUNDS = [('play_ani_scarab_struggle_02', 2, 'Struggle'), ('play_cov_ghost_plasma_cannon', 1, 'Turret')]
+# Halo 3's own Scarab sounds (the user's "get the scarab effects"): out of Halo 3's (MCC) fmod bank halo3/fmod/pc/sfx.fsb,
+# whose samples carry their names (FSB5 Vorbis, rebuilt as Ogg by HearthSim's python-fsb5), in "Raw Assets/Halo 3
+# Scarab" as <sample>.ogg. The pack's set, and Halo 3's samples for it (sounds/hce_scarab/h3_<set>_<n>.ogg).
+H3_RAW = os.path.join(HERE, '..', 'Raw Assets', 'Halo 3 Scarab')
+def _n(base, k): return [base + str(i) for i in range(1, k + 1)]
+H3_SOUNDS = [('Charge', ['scarab_charge_h3']), ('FireIn', ['scarab_fire_in']), ('FireLoop', ['scarab_fire_loop']), ('FireOut', ['scarab_fire_out']),
+             ('Impact', _n('scarab_beam_impacts', 4)), ('Flak', _n('scarab_main_turret', 3)), ('Step', _n('scarab_step', 7)),
+             ('Servo', _n('scarab_walk_move', 7)), ('Roar', _n('scarab_roar', 3)), ('DeathRoar', ['scarab_death_roar']),
+             ('Destroyed', ['scarab_destroyed_mono']), ('Break', _n('scarab_mech_large', 3)), ('Engine', ['scarab_engine_loop4'])]
 
 
 def extract(game):
@@ -136,12 +144,17 @@ MODELDEF = "// the Scarab (generator/scarab_hw.py): surfaces 0 hull, 1 legs, 2 h
 GLDEFS = "// the Scarab's skins: the pack's dissolve shader, its glowing parts drawn bright\n" + ''.join(
     'material texture "models/hce/Scarab/skins/%s.png"\n{\n\tshader "shaders/hce_derez.fp"\n\tbrightmap "models/hce/brightmap_%s.png"\n}\n' % x for x in (('scarab', 'none'), ('scarab_glow', 'full')))
 def sndinfo():
-    out = '// the Scarab (Halo Wars): its legs and feet, its turret, its beam, its death\n'
+    out = "// the Scarab: Halo Wars' leg strain and turret bolt\n"
     for ev, n, name in SOUNDS:
         ids = ['HCE/Scarab/%s/%d' % (name, i) for i in range(n)]
         out += ''.join('%s "sounds/hce_scarab/%s_%d.ogg"\n' % (x, name.lower(), i) for i, x in enumerate(ids))
         out += '$random HCE/Scarab/%s { %s }\n' % (name, ' '.join(ids))
-    return out + '$limit HCE/Scarab/Step 4\n$limit HCE/Scarab/StepUp 3\n$limit HCE/Scarab/Turret 6\n'
+    out += "// Halo 3's own: its cannon (charge, fire in / loop / out, the beam's strike), its flak battery, its feet and legs, its roars, its death\n"
+    for name, files in H3_SOUNDS:
+        ids = ['HCE/Scarab/%s/%d' % (name, i) for i in range(len(files))]
+        out += ''.join('%s "sounds/hce_scarab/h3_%s_%d.ogg"\n' % (x, name.lower(), i) for i, x in enumerate(ids))
+        out += '$random HCE/Scarab/%s { %s }\n' % (name, ' '.join(ids))
+    return out + '$limit HCE/Scarab/Step 4\n$limit HCE/Scarab/Servo 3\n$limit HCE/Scarab/Turret 6\n$limit HCE/Scarab/Impact 4\n$limit HCE/Scarab/Break 3\n'
 BESTIARY = ["E\tHCE_Scarab\tCovenant\tScarab\tScarab\tHU8P\tScarab\t30580\tFocus Cannon, Plasma Turret",
             "L\tScarab\tProtos-pattern Scarab. The Covenant's great walker: four legs under an armoured hull, a head that throws a "
             "heavy focus beam, and a plasma turret on its back that fires on its own while the head recovers. It is slow and it does "
@@ -152,7 +165,9 @@ def install():
     """the Scarab's lumps in the Covenant pack (see locust_hw.install): each only where it is missing"""
     open(os.path.join(PACK, 'modeldef.hce_scarab'), 'w').write(MODELDEF); open(os.path.join(PACK, 'gldefs.hce_scarab'), 'w').write(GLDEFS)
     shutil.copy(os.path.join(HERE, 'pack', 'ZScript', 'HaloCE', 'hce_scarab.zsc'), os.path.join(PACK, 'ZScript', 'HaloCE', 'hce_scarab.zsc'))
-    os.makedirs(os.path.join(PACK, 'sounds', 'hce_scarab'), exist_ok=True)
+    shutil.rmtree(os.path.join(PACK, 'sounds', 'hce_scarab'), ignore_errors=True); os.makedirs(os.path.join(PACK, 'sounds', 'hce_scarab'))
+    for name, files in H3_SOUNDS:
+        for i, f in enumerate(files): shutil.copy(os.path.join(H3_RAW, f + '.ogg'), os.path.join(PACK, 'sounds', 'hce_scarab', 'h3_%s_%d.ogg' % (name.lower(), i)))
     for ev, n, name in SOUNDS:
         for i in range(n): shutil.copy(os.path.join(RAW, '%s_%d.ogg' % (ev, i)), os.path.join(PACK, 'sounds', 'hce_scarab', '%s_%d.ogg' % (name.lower(), i)))
     open(os.path.join(PACK, 'sndinfo.scarab'), 'w').write(sndinfo())

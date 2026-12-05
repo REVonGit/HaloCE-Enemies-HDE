@@ -1,29 +1,59 @@
-// the Scarab (Halo Wars): its legs and feet, its turret, its beam, its death
-HCE/Scarab/StepUp/0 "sounds/hce_scarab/stepup_0.ogg"
-HCE/Scarab/StepUp/1 "sounds/hce_scarab/stepup_1.ogg"
-HCE/Scarab/StepUp/2 "sounds/hce_scarab/stepup_2.ogg"
-HCE/Scarab/StepUp/3 "sounds/hce_scarab/stepup_3.ogg"
-HCE/Scarab/StepUp/4 "sounds/hce_scarab/stepup_4.ogg"
-$random HCE/Scarab/StepUp { HCE/Scarab/StepUp/0 HCE/Scarab/StepUp/1 HCE/Scarab/StepUp/2 HCE/Scarab/StepUp/3 HCE/Scarab/StepUp/4 }
-HCE/Scarab/Step/0 "sounds/hce_scarab/step_0.ogg"
-HCE/Scarab/Step/1 "sounds/hce_scarab/step_1.ogg"
-HCE/Scarab/Step/2 "sounds/hce_scarab/step_2.ogg"
-HCE/Scarab/Step/3 "sounds/hce_scarab/step_3.ogg"
-HCE/Scarab/Step/4 "sounds/hce_scarab/step_4.ogg"
-HCE/Scarab/Step/5 "sounds/hce_scarab/step_5.ogg"
-HCE/Scarab/Step/6 "sounds/hce_scarab/step_6.ogg"
-$random HCE/Scarab/Step { HCE/Scarab/Step/0 HCE/Scarab/Step/1 HCE/Scarab/Step/2 HCE/Scarab/Step/3 HCE/Scarab/Step/4 HCE/Scarab/Step/5 HCE/Scarab/Step/6 }
+// the Scarab: Halo Wars' leg strain and turret bolt
 HCE/Scarab/Struggle/0 "sounds/hce_scarab/struggle_0.ogg"
 HCE/Scarab/Struggle/1 "sounds/hce_scarab/struggle_1.ogg"
 $random HCE/Scarab/Struggle { HCE/Scarab/Struggle/0 HCE/Scarab/Struggle/1 }
-HCE/Scarab/Death/0 "sounds/hce_scarab/death_0.ogg"
-HCE/Scarab/Death/1 "sounds/hce_scarab/death_1.ogg"
-$random HCE/Scarab/Death { HCE/Scarab/Death/0 HCE/Scarab/Death/1 }
 HCE/Scarab/Turret/0 "sounds/hce_scarab/turret_0.ogg"
 $random HCE/Scarab/Turret { HCE/Scarab/Turret/0 }
-HCE/Scarab/Beam/0 "sounds/hce_scarab/beam_0.ogg"
-HCE/Scarab/Beam/1 "sounds/hce_scarab/beam_1.ogg"
-$random HCE/Scarab/Beam { HCE/Scarab/Beam/0 HCE/Scarab/Beam/1 }
+// Halo 3's own: its cannon (charge, fire in / loop / out, the beam's strike), its flak battery, its feet and legs, its roars, its death
+HCE/Scarab/Charge/0 "sounds/hce_scarab/h3_charge_0.ogg"
+$random HCE/Scarab/Charge { HCE/Scarab/Charge/0 }
+HCE/Scarab/FireIn/0 "sounds/hce_scarab/h3_firein_0.ogg"
+$random HCE/Scarab/FireIn { HCE/Scarab/FireIn/0 }
+HCE/Scarab/FireLoop/0 "sounds/hce_scarab/h3_fireloop_0.ogg"
+$random HCE/Scarab/FireLoop { HCE/Scarab/FireLoop/0 }
+HCE/Scarab/FireOut/0 "sounds/hce_scarab/h3_fireout_0.ogg"
+$random HCE/Scarab/FireOut { HCE/Scarab/FireOut/0 }
+HCE/Scarab/Impact/0 "sounds/hce_scarab/h3_impact_0.ogg"
+HCE/Scarab/Impact/1 "sounds/hce_scarab/h3_impact_1.ogg"
+HCE/Scarab/Impact/2 "sounds/hce_scarab/h3_impact_2.ogg"
+HCE/Scarab/Impact/3 "sounds/hce_scarab/h3_impact_3.ogg"
+$random HCE/Scarab/Impact { HCE/Scarab/Impact/0 HCE/Scarab/Impact/1 HCE/Scarab/Impact/2 HCE/Scarab/Impact/3 }
+HCE/Scarab/Flak/0 "sounds/hce_scarab/h3_flak_0.ogg"
+HCE/Scarab/Flak/1 "sounds/hce_scarab/h3_flak_1.ogg"
+HCE/Scarab/Flak/2 "sounds/hce_scarab/h3_flak_2.ogg"
+$random HCE/Scarab/Flak { HCE/Scarab/Flak/0 HCE/Scarab/Flak/1 HCE/Scarab/Flak/2 }
+HCE/Scarab/Step/0 "sounds/hce_scarab/h3_step_0.ogg"
+HCE/Scarab/Step/1 "sounds/hce_scarab/h3_step_1.ogg"
+HCE/Scarab/Step/2 "sounds/hce_scarab/h3_step_2.ogg"
+HCE/Scarab/Step/3 "sounds/hce_scarab/h3_step_3.ogg"
+HCE/Scarab/Step/4 "sounds/hce_scarab/h3_step_4.ogg"
+HCE/Scarab/Step/5 "sounds/hce_scarab/h3_step_5.ogg"
+HCE/Scarab/Step/6 "sounds/hce_scarab/h3_step_6.ogg"
+$random HCE/Scarab/Step { HCE/Scarab/Step/0 HCE/Scarab/Step/1 HCE/Scarab/Step/2 HCE/Scarab/Step/3 HCE/Scarab/Step/4 HCE/Scarab/Step/5 HCE/Scarab/Step/6 }
+HCE/Scarab/Servo/0 "sounds/hce_scarab/h3_servo_0.ogg"
+HCE/Scarab/Servo/1 "sounds/hce_scarab/h3_servo_1.ogg"
+HCE/Scarab/Servo/2 "sounds/hce_scarab/h3_servo_2.ogg"
+HCE/Scarab/Servo/3 "sounds/hce_scarab/h3_servo_3.ogg"
+HCE/Scarab/Servo/4 "sounds/hce_scarab/h3_servo_4.ogg"
+HCE/Scarab/Servo/5 "sounds/hce_scarab/h3_servo_5.ogg"
+HCE/Scarab/Servo/6 "sounds/hce_scarab/h3_servo_6.ogg"
+$random HCE/Scarab/Servo { HCE/Scarab/Servo/0 HCE/Scarab/Servo/1 HCE/Scarab/Servo/2 HCE/Scarab/Servo/3 HCE/Scarab/Servo/4 HCE/Scarab/Servo/5 HCE/Scarab/Servo/6 }
+HCE/Scarab/Roar/0 "sounds/hce_scarab/h3_roar_0.ogg"
+HCE/Scarab/Roar/1 "sounds/hce_scarab/h3_roar_1.ogg"
+HCE/Scarab/Roar/2 "sounds/hce_scarab/h3_roar_2.ogg"
+$random HCE/Scarab/Roar { HCE/Scarab/Roar/0 HCE/Scarab/Roar/1 HCE/Scarab/Roar/2 }
+HCE/Scarab/DeathRoar/0 "sounds/hce_scarab/h3_deathroar_0.ogg"
+$random HCE/Scarab/DeathRoar { HCE/Scarab/DeathRoar/0 }
+HCE/Scarab/Destroyed/0 "sounds/hce_scarab/h3_destroyed_0.ogg"
+$random HCE/Scarab/Destroyed { HCE/Scarab/Destroyed/0 }
+HCE/Scarab/Break/0 "sounds/hce_scarab/h3_break_0.ogg"
+HCE/Scarab/Break/1 "sounds/hce_scarab/h3_break_1.ogg"
+HCE/Scarab/Break/2 "sounds/hce_scarab/h3_break_2.ogg"
+$random HCE/Scarab/Break { HCE/Scarab/Break/0 HCE/Scarab/Break/1 HCE/Scarab/Break/2 }
+HCE/Scarab/Engine/0 "sounds/hce_scarab/h3_engine_0.ogg"
+$random HCE/Scarab/Engine { HCE/Scarab/Engine/0 }
 $limit HCE/Scarab/Step 4
-$limit HCE/Scarab/StepUp 3
+$limit HCE/Scarab/Servo 3
 $limit HCE/Scarab/Turret 6
+$limit HCE/Scarab/Impact 4
+$limit HCE/Scarab/Break 3

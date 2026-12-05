@@ -28,6 +28,9 @@ BODIES = [os.path.join(HERE, '..', 'packs', 'HaloCE_Marines', 'models', 'hce', b
 # same names, and the Elite who climbs in is the one who sits there. Its pelvis is put where the Spartan's is, not
 # moved as the Spartan's moves from its own bind: the Elite stands taller, and so carried sat that much over its seat.
 ELITES = [os.path.join(HERE, '..', 'packs', 'HaloCE_Covenant', 'models', 'hce', b, b + '.iqm') for b in ('Elite', 'EliteSpecial')]
+# (and the Digsite add-on's two Elite bodies, the carbine Elites' and the Zealot's: the same skeleton. Without the seats
+# one of them at a Ghost's controls stood in it: the user's "This elite is standing in the ghost")
+ELITES += [os.path.join(HERE, '..', 'packs', 'HaloCE_Covenant', 'models', 'hce_dig', b, b + '.iqm') for b in ('EliteRifle', 'EliteZealot')]
 # the Spartan's own on foot (its walking, standing, crouching, kills and pings): everything else is a seat's
 FOOT = ('stand', 'crouch', 'zstand', 'zcrouch', 'alert', 'h-kill', 's-kill', 's-ping')
 def seat(n): return n.split(':')[0].split(' ')[0] not in FOOT
@@ -226,7 +229,7 @@ def main():
     for p in (ELITES if '--elites' in sys.argv else BODIES + ELITES):
         J, M, A = read_iqm(p)
         elite = p in ELITES
-        if new is None or elite != was: new = retarget(J, elite); was = elite; print('retargeted', len(new), 'animations:', ', '.join(sorted(new)))
+        if new is None or elite != was or (elite and '/hce_dig/' in p.replace(os.sep, '/')): new = retarget(J, elite); was = elite; print('retargeted', len(new), 'animations:', ', '.join(sorted(new)))
         A = {n: fr for n, fr in A.items() if n.split(':')[0] not in OLD and n not in new and not n.startswith('ride ')}      # (written again each run)
         own = {n.lower() for n in A}
         A.update({n: fr for n, fr in new.items() if n.lower() not in own})      # (the Marine's own kept: its Pelican benches' p-rider*)

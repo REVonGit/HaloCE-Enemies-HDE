@@ -8404,13 +8404,25 @@ class HaloDoom_EnemyBase : Actor abstract
 		for(class<Object> c = GetClass(); c; c = c.GetParentClass())
 		{
 			Name n = c.GetClassName();
-			if(n == 'HCE_EliteBase' || n == 'HCE_EliteSpecialBase') return 'Elite';
+			if(n == 'HCE_EliteBase' || n == 'HCE_EliteSpecialBase' || n == 'HCE_EliteRifleBase' || n == 'HCE_EliteZealotBase') return 'Elite';      // (the last two: the Digsite add-on's)
 			if(n == 'HCE_GruntBase' || n == 'HCE_GruntSpecOpsBase') return 'Grunt';
 			if(n == 'HCE_JackalBase' || n == 'HCE_JackalMajorBase') return 'Jackal';
 			if(n == 'HCE_HunterBase') return 'Hunter';
 			if(n == 'HCE_MarineBase') return 'Marine';
 		}
 		return 'None';
+	}
+	// (an Elite body's surfaces that are what it holds, first and last: hidden while its hands are a vehicle's. The
+	// Digsite add-on's two bodies carry theirs elsewhere: the carbine's 6 to 10, the Zealot's shield and sword 9 to 11)
+	int, int HCE_RideGunSurfaces()
+	{
+		for(class<Object> c = GetClass(); c; c = c.GetParentClass())
+		{
+			Name n = c.GetClassName();
+			if(n == 'HCE_EliteRifleBase') return 6, 10;
+			if(n == 'HCE_EliteZealotBase') return 9, 11;
+		}
+		return 6, 11;
 	}
 	bool HCE_HasSeat(String seat = "-")
 	{

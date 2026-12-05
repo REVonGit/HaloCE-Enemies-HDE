@@ -13,7 +13,7 @@ class file hce_flood_hw.zsc, editor numbers, bestiary lines), each only where it
 
 After them, seven from the Leader Overhaul Mod (v1.7.1; the mod team's own models and animations): the Abomination, the
 Spawner, Infestor and Seeder forms and the pure Tank, Stalker and Ranged forms. Their files are the mod's
-ModData\art\flood\<infantry|air>\<unit> folders, copied by hand into "Raw Assets/Halo Wars Flood/<Name>". The mod's
+ModData/art/flood/<infantry|air>/<unit> folders, copied by hand into "Raw Assets/Halo Wars Flood/<Name>". The mod's
 exporters differ from the game's: lib/hw_ugx.py tells their bone names, and the scales and mirrorings of their skeletons
 are told above pose_aff() below. Their vertices carry no blend weights worth the name (each rides its first bone).
 
@@ -116,8 +116,9 @@ def fin(world):
     return [(strip(r @ MIR if np.linalg.det(r) < 0 else r), p) for r, p in world]
 
 
-def build(name):
-    u = UNITS[name]; raw = os.path.join(RAW, name); out = os.path.join(PACK, 'models', 'hce', name)
+def build(name, u=None, raw=None, pack=None, paint=None):
+    """(the last four: another converter's unit, its files, its pack and its own way with the colour map: gorgon_hw.py)"""
+    u = u or UNITS[name]; raw = raw or os.path.join(RAW, name); out = os.path.join(pack or PACK, 'models', 'hce', name)
     model = hw_ugx.load(os.path.join(raw, u['model'] + '.ugx'))
     bones, maps = skeleton([model]); bind = L.locals_of(bones); pose = L.pose
     mir = False; G = np.eye(3)
@@ -165,7 +166,8 @@ def build(name):
     os.makedirs(os.path.join(out, 'skins'), exist_ok=True)
     size = write_iqm(os.path.join(out, name + '.iqm'), joints, meshes, anims)
     from PIL import Image
-    unify(Image.open(os.path.join(raw, u['skin'] + '.ddx')).convert('RGB').resize((512, 512), Image.LANCZOS), u.get('keep_hue', 0.25)).save(os.path.join(out, 'skins', skin + '.png'))
+    if paint: paint(raw, os.path.join(out, 'skins'), meshes)
+    else: unify(Image.open(os.path.join(raw, u['skin'] + '.ddx')).convert('RGB').resize((512, 512), Image.LANCZOS), u.get('keep_hue', 0.25)).save(os.path.join(out, 'skins', skin + '.png'))
     P = meshes[0]['pos']
     print('    ' + ' '.join("case '%s': return %d;" % (c, round(k * 35 / FPS)) for c, k in info.items() if ' ' not in c))
     print('%s.iqm: %d bytes, %d joints, %d tris, bounds %s %s, clips %s' % (name, size, len(joints), len(meshes[0]['tris']), P.min(0).round(0), P.max(0).round(0), info))

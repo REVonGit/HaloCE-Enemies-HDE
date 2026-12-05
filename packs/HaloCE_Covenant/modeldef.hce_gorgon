@@ -1,0 +1,12 @@
+// the Gorgon (generator/gorgon_hw.py)
+Model HCE_Gorgon
+{
+	Path "models/hce/Gorgon"
+	Model 0 "Gorgon.iqm"
+	SurfaceSkin 0 0 "skins/gorgon.png"
+	Scale 1.0 1.0 1.2
+	UseActorPitch
+	UseActorRoll
+	BaseFrame
+	FrameIndex HCEM A 0 0
+}

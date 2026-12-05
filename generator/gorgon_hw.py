@@ -1,0 +1,84 @@
+"""The Gorgon, for the Covenant pack: Halo Wars' cut Covenant walker (two legs under a long shell set with heavy
+needles), as the Leader Overhaul Mod v1.7.1 for Halo Wars: Definitive Edition has it: the game itself ships only its
+leftover visual definition; the model and its animations are the mod team's own. Here it is one of the Revenants'
+stand-ins (homing needles for homing rockets).
+
+Source: "Raw Assets/Halo Wars Gorgon (Leader Overhaul Mod)" (the mod's ModData/art/covenant/vehicle/gorgon_01, copied by
+hand). It is a skinned body from the mod's exporter, so flood_hw.py's build() converts it (that file tells the mod's
+skeletons' scales and mirrorings); what is the Gorgon's own is here: its colours, its lumps and its class file's
+place. Written: packs/HaloCE_Covenant/models/hce/Gorgon/Gorgon.iqm and skins/gorgon.png.
+
+Its colour map comes grey with a team-colour mask, as the Locust's does, and is coloured as the Locust is
+(locust_hw.py plate_skins: the plates in the Covenant's purple with the Elites' shine, the frame gunmetal); its shell,
+which the mask leaves out, is given the purple too, a shade deeper, and its needles keep the map's own pink."""
+import os, sys, shutil
+import numpy as np
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, os.path.join(HERE, 'lib')]
+import locust_hw as L, flood_hw as F
+RAW = os.path.join(HERE, '..', 'Raw Assets', 'Halo Wars Gorgon (Leader Overhaul Mod)')
+PACK = os.path.join(HERE, '..', 'packs', 'HaloCE_Covenant')
+UNIT = dict(mod='covenant/vehicle/gorgon_01', model='gorgon_01', skin='gorgon_01_df', tall=84,
+            clips=[('idle', 'idle_01', True), ('walk', 'walk_01', True), ('run', 'jog_01', True), ('fire', 'attack_01', False),
+                   ('death', 'death_02', False), ('death2', 'death_01', False)])
+SIZE = (1088, 512)                                  # (the mod's map is 2176 x 1024)
+def paint(raw, out, meshes):
+    from PIL import Image
+    df = np.asarray(Image.open(os.path.join(raw, 'gorgon_01_df.png')).convert('RGB').resize(SIZE, Image.LANCZOS), float)
+    xf = np.asarray(Image.open(os.path.join(raw, 'gorgon_01_xf.png')).convert('L').resize(SIZE, Image.LANCZOS), float)[..., None] / 255.0
+    lum = df.mean(2, keepdims=True) / 255.0
+    sat = np.clip((df.max(2, keepdims=True) - df.min(2, keepdims=True)) / 60.0, 0, 1)             # the needles: the map's only colour
+    shell = np.zeros(df.shape[:2] + (1,)); shell[:, SIZE[0] * 47 // 100:] = 1                     # the map's right half: the shell's pieces
+    name, colour, cubes, gain = L.RANKS[0]
+    rgb = L.plate_skins(df, xf, meshes, 'gorgon', [('gorgon', colour, cubes, gain)])['gorgon'] * 255.0
+    deep = np.array(colour, float) * 0.62 * np.clip(0.18 + 2.6 * lum, 0, 1.5)
+    rgb = rgb * (1 - shell) + deep * shell
+    rgb = rgb * (1 - sat) + np.clip(df * 1.25, 0, 255) * sat
+    Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8)).save(os.path.join(out, 'gorgon.png'))
+
+
+def build(): F.build('Gorgon', UNIT, RAW, PACK, paint)
+
+
+MODELDEF = '''// the Gorgon (generator/gorgon_hw.py)
+Model HCE_Gorgon
+{
+	Path "models/hce/Gorgon"
+	Model 0 "Gorgon.iqm"
+	SurfaceSkin 0 0 "skins/gorgon.png"
+	Scale 1.0 1.0 1.2
+	UseActorPitch
+	UseActorRoll
+	BaseFrame
+	FrameIndex HCEM A 0 0
+}
+'''
+GLDEFS = '// the Gorgon\'s skin: the pack\'s dissolve shader (a hardlight kill)\nmaterial texture "models/hce/Gorgon/skins/gorgon.png"\n{\n\tshader "shaders/hce_derez.fp"\n\tbrightmap "models/hce/brightmap_none.png"\n}\n'
+# its sounds are Halo Wars' own (the events the mod's .vis names; decoded as the Scarab's were): its heavy needler and its death
+SNDINFO = '// the Gorgon (Halo Wars): its heavy needler, its death\nHCE/Gorgon/Needler "sounds/hce_gorgon/needler.ogg"\nHCE/Gorgon/Death "sounds/hce_gorgon/death.ogg"\n$limit HCE/Gorgon/Needler 6\n$rolloff HCE/Gorgon/Needler 300 2400\n$rolloff HCE/Gorgon/Death 300 2400\n'
+BESTIARY = ["E\tHCE_Gorgon\tCovenant\tGorgon\tGorgon\tHU8Z\tGorgon\t30590\tHeavy Needler",
+            "L\tGorgon\tGorgon. A two-legged Covenant walker built to bring down aircraft: a long armoured shell on bird's legs, "
+            "its back set with heavy needles that it looses in volleys and that turn after whatever they were fired at. It is "
+            "lightly armoured for a walker and has nothing for a fight at arm's length. Break its line of sight and the needles "
+            "lose you; close with it between volleys."]
+def install():
+    """the Gorgon's lumps in the Covenant pack, each only where it is missing (as locust_hw.py's install())"""
+    open(os.path.join(PACK, 'modeldef.hce_gorgon'), 'w').write(MODELDEF); open(os.path.join(PACK, 'gldefs.hce_gorgon'), 'w').write(GLDEFS)
+    shutil.copy(os.path.join(HERE, 'pack', 'ZScript', 'HaloCE', 'hce_gorgon.zsc'), os.path.join(PACK, 'ZScript', 'HaloCE', 'hce_gorgon.zsc'))
+    os.makedirs(os.path.join(PACK, 'sounds', 'hce_gorgon'), exist_ok=True)
+    for src, dst in (('play_cov_spectre_heavy_needler_0', 'needler'), ('play_death_med_lowpass_0', 'death')):
+        shutil.copy(os.path.join(RAW, src + '.ogg'), os.path.join(PACK, 'sounds', 'hce_gorgon', dst + '.ogg'))
+    open(os.path.join(PACK, 'sndinfo.gorgon'), 'w').write(SNDINFO)
+    def patch(name, has, fn):
+        p = os.path.join(PACK, name); s = open(p).read()
+        if has not in s: open(p, 'w').write(fn(s))
+    inc = '#include "ZScript/HaloCE/hce_locust.zsc"\n'
+    patch('zscript.txt', 'hce_gorgon.zsc', lambda s: s.replace(inc, inc + '#include "ZScript/HaloCE/hce_gorgon.zsc"\n'))
+    patch('mapinfo.txt', 'HCE_Gorgon\n', lambda s: s.replace('\t30578 = HCE_LocustMajor', '\t30578 = HCE_LocustMajor\n\t30590 = HCE_Gorgon'))
+    def best(s):
+        l = s.split('\n'); i = next(k for k, x in enumerate(l) if x.startswith('E\t')); l.insert(i, BESTIARY[0])
+        j = next(k for k, x in enumerate(l) if x.startswith('L\t')); l.insert(j, BESTIARY[1]); return '\n'.join(l)
+    patch('hcebest.covenant', 'E\tHCE_Gorgon\t', best)
+
+
+if __name__ == '__main__':
+    build(); install()

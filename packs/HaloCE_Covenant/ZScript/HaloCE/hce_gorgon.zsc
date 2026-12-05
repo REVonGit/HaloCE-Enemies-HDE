@@ -7,8 +7,9 @@
 // again as strong) from the shell, two to three seconds between volleys: a Revenant's homing rockets, the
 // Covenant's way. Cover breaks the needles' track; in the open they find you.
 //
-// A machine as the Locust is (it is one of that class's kind: no blood, no flinching, the Locust's voice and walking
-// sound): killed, it plays its own death and then blows apart.
+// A machine as the Locust is (it is one of that class's kind: no blood, no flinching, the Locust's walking sound):
+// killed, it plays its own death and then blows apart. Its voice is its own (REV's lines, the HCE/Gorgon set: alerts,
+// pain, deaths, a call on finding a lost foe, and its barrage call as a volley opens).
 //
 // Written by hand (not by build_pack.py): edit it here and in generator/pack/ZScript/HaloCE (repo.json keeps the
 // two the same).
@@ -51,7 +52,7 @@ class HCE_Gorgon : HCE_LocustBase
 		HaloDoom_EnemyBase.HCE_FlyHeight 0;
 		// (a volley: five needles, four tics apart; 2 to 3 s between)
 		HaloDoom_EnemyBase.HCE_FirePattern 5, 5, 4, 2.00, 3.00, 0;
-		HaloDoom_EnemyBase.HCE_Voices "Artybug";
+		HaloDoom_EnemyBase.HCE_Voices "Gorgon";
 		HaloDoom_EnemyBase.HCE_FireSounds "HCE/Gorgon/Needler", "", "", "";
 		HaloDoom_EnemyBase.HCE_UnitSounds "", "", "HCE/Gorgon/Death";
 	}

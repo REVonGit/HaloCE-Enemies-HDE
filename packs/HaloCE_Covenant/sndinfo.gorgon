@@ -4,3 +4,46 @@ HCE/Gorgon/Death "sounds/hce_gorgon/death.ogg"
 $limit HCE/Gorgon/Needler 6
 $rolloff HCE/Gorgon/Needler 300 2400
 $rolloff HCE/Gorgon/Death 300 2400
+// the Gorgon's voice (REV's lines)
+HCE/Gorgon/Alert/0 "sounds/hce_voice/gorgon/alert_00.ogg"
+HCE/Gorgon/Alert/1 "sounds/hce_voice/gorgon/alert_01.ogg"
+HCE/Gorgon/Alert/2 "sounds/hce_voice/gorgon/alert_02.ogg"
+HCE/Gorgon/Alert/3 "sounds/hce_voice/gorgon/alert_03.ogg"
+HCE/Gorgon/Alert/4 "sounds/hce_voice/gorgon/alert_04.ogg"
+HCE/Gorgon/Alert/5 "sounds/hce_voice/gorgon/alert_05.ogg"
+HCE/Gorgon/Alert/6 "sounds/hce_voice/gorgon/alert_06.ogg"
+HCE/Gorgon/Alert/7 "sounds/hce_voice/gorgon/alert_07.ogg"
+$random HCE/Gorgon/Alert { HCE/Gorgon/Alert/0 HCE/Gorgon/Alert/1 HCE/Gorgon/Alert/2 HCE/Gorgon/Alert/3 HCE/Gorgon/Alert/4 HCE/Gorgon/Alert/5 HCE/Gorgon/Alert/6 HCE/Gorgon/Alert/7 }
+HCE/Gorgon/FoundFoe/0 "sounds/hce_voice/gorgon/foundfoe_00.ogg"
+HCE/Gorgon/FoundFoe/1 "sounds/hce_voice/gorgon/foundfoe_01.ogg"
+HCE/Gorgon/FoundFoe/2 "sounds/hce_voice/gorgon/foundfoe_02.ogg"
+HCE/Gorgon/FoundFoe/3 "sounds/hce_voice/gorgon/foundfoe_03.ogg"
+HCE/Gorgon/FoundFoe/4 "sounds/hce_voice/gorgon/foundfoe_04.ogg"
+HCE/Gorgon/FoundFoe/5 "sounds/hce_voice/gorgon/foundfoe_05.ogg"
+$random HCE/Gorgon/FoundFoe { HCE/Gorgon/FoundFoe/0 HCE/Gorgon/FoundFoe/1 HCE/Gorgon/FoundFoe/2 HCE/Gorgon/FoundFoe/3 HCE/Gorgon/FoundFoe/4 HCE/Gorgon/FoundFoe/5 }
+HCE/Gorgon/GrenadeThrow/0 "sounds/hce_voice/gorgon/grenadethrow_00.ogg"
+HCE/Gorgon/GrenadeThrow/1 "sounds/hce_voice/gorgon/grenadethrow_01.ogg"
+HCE/Gorgon/GrenadeThrow/2 "sounds/hce_voice/gorgon/grenadethrow_02.ogg"
+HCE/Gorgon/GrenadeThrow/3 "sounds/hce_voice/gorgon/grenadethrow_03.ogg"
+HCE/Gorgon/GrenadeThrow/4 "sounds/hce_voice/gorgon/grenadethrow_04.ogg"
+HCE/Gorgon/GrenadeThrow/5 "sounds/hce_voice/gorgon/grenadethrow_05.ogg"
+HCE/Gorgon/GrenadeThrow/6 "sounds/hce_voice/gorgon/grenadethrow_06.ogg"
+HCE/Gorgon/GrenadeThrow/7 "sounds/hce_voice/gorgon/grenadethrow_07.ogg"
+HCE/Gorgon/GrenadeThrow/8 "sounds/hce_voice/gorgon/grenadethrow_08.ogg"
+HCE/Gorgon/GrenadeThrow/9 "sounds/hce_voice/gorgon/grenadethrow_09.ogg"
+$random HCE/Gorgon/GrenadeThrow { HCE/Gorgon/GrenadeThrow/0 HCE/Gorgon/GrenadeThrow/1 HCE/Gorgon/GrenadeThrow/2 HCE/Gorgon/GrenadeThrow/3 HCE/Gorgon/GrenadeThrow/4 HCE/Gorgon/GrenadeThrow/5 HCE/Gorgon/GrenadeThrow/6 HCE/Gorgon/GrenadeThrow/7 HCE/Gorgon/GrenadeThrow/8 HCE/Gorgon/GrenadeThrow/9 }
+HCE/Gorgon/Pain/0 "sounds/hce_voice/gorgon/pain_00.ogg"
+HCE/Gorgon/Pain/1 "sounds/hce_voice/gorgon/pain_01.ogg"
+HCE/Gorgon/Pain/2 "sounds/hce_voice/gorgon/pain_02.ogg"
+HCE/Gorgon/Pain/3 "sounds/hce_voice/gorgon/pain_03.ogg"
+HCE/Gorgon/Pain/4 "sounds/hce_voice/gorgon/pain_04.ogg"
+HCE/Gorgon/Pain/5 "sounds/hce_voice/gorgon/pain_05.ogg"
+HCE/Gorgon/Pain/6 "sounds/hce_voice/gorgon/pain_06.ogg"
+$random HCE/Gorgon/Pain { HCE/Gorgon/Pain/0 HCE/Gorgon/Pain/1 HCE/Gorgon/Pain/2 HCE/Gorgon/Pain/3 HCE/Gorgon/Pain/4 HCE/Gorgon/Pain/5 HCE/Gorgon/Pain/6 }
+HCE/Gorgon/Death/0 "sounds/hce_voice/gorgon/death_00.ogg"
+HCE/Gorgon/Death/1 "sounds/hce_voice/gorgon/death_01.ogg"
+HCE/Gorgon/Death/2 "sounds/hce_voice/gorgon/death_02.ogg"
+HCE/Gorgon/Death/3 "sounds/hce_voice/gorgon/death_03.ogg"
+HCE/Gorgon/Death/4 "sounds/hce_voice/gorgon/death_04.ogg"
+HCE/Gorgon/Death/5 "sounds/hce_voice/gorgon/death_05.ogg"
+$random HCE/Gorgon/Death { HCE/Gorgon/Death/0 HCE/Gorgon/Death/1 HCE/Gorgon/Death/2 HCE/Gorgon/Death/3 HCE/Gorgon/Death/4 HCE/Gorgon/Death/5 }

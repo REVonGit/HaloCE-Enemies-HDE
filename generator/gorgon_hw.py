@@ -55,6 +55,23 @@ Model HCE_Gorgon
 GLDEFS = '// the Gorgon\'s skin: the pack\'s dissolve shader (a hardlight kill)\nmaterial texture "models/hce/Gorgon/skins/gorgon.png"\n{\n\tshader "shaders/hce_derez.fp"\n\tbrightmap "models/hce/brightmap_none.png"\n}\n'
 # its sounds are Halo Wars' own (the events the mod's .vis names; decoded as the Scarab's were): its heavy needler and its death
 SNDINFO = '// the Gorgon (Halo Wars): its heavy needler, its death\nHCE/Gorgon/Needler "sounds/hce_gorgon/needler.ogg"\nHCE/Gorgon/Death "sounds/hce_gorgon/death.ogg"\n$limit HCE/Gorgon/Needler 6\n$rolloff HCE/Gorgon/Needler 300 2400\n$rolloff HCE/Gorgon/Death 300 2400\n'
+# Its voice: REV's lines for it ("Raw Assets/Gorgon": Alert, Barrage, Death, Pain, Targeting, numbered .wav), as the
+# Artybug's are for the Locust: the folder's kind -> the AI's voice line (HCE/Gorgon/<line>, sounds/hce_voice/gorgon)
+VOICE_RAW = os.path.join(HERE, '..', 'Raw Assets', 'Gorgon')
+VOICE = [('Alert', 'Alert'), ('Targeting', 'FoundFoe'), ('Barrage', 'GrenadeThrow'), ('Pain', 'Pain'), ('Death', 'Death')]
+def voice():
+    import glob, re, subprocess
+    out = os.path.join(PACK, 'sounds', 'hce_voice', 'gorgon'); shutil.rmtree(out, ignore_errors=True); os.makedirs(out)
+    s = "// the Gorgon's voice (REV's lines)\n"
+    for kind, line in VOICE:
+        files = sorted(glob.glob(os.path.join(VOICE_RAW, kind + ' *.wav')), key=lambda f: int(re.findall(r'(\d+)\.wav$', f)[0]))
+        ids = []
+        for i, f in enumerate(files):
+            name = '%s_%02d.ogg' % (line.lower(), i)
+            subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', f, '-c:a', 'libvorbis', '-q:a', '5', os.path.join(out, name)], check=True)
+            ids.append('HCE/Gorgon/%s/%d' % (line, i)); s += '%s "sounds/hce_voice/gorgon/%s"\n' % (ids[-1], name)
+        s += '$random HCE/Gorgon/%s { %s }\n' % (line, ' '.join(ids))
+    return s
 BESTIARY = ["E\tHCE_Gorgon\tCovenant\tGorgon\tGorgon\tHU8Z\tGorgon\t30590\tHeavy Needler",
             "L\tGorgon\tGorgon. A two-legged Covenant walker built to bring down aircraft: a long armoured shell on bird's legs, "
             "its back set with heavy needles that it looses in volleys and that turn after whatever they were fired at. It is "
@@ -67,7 +84,7 @@ def install():
     os.makedirs(os.path.join(PACK, 'sounds', 'hce_gorgon'), exist_ok=True)
     for src, dst in (('play_cov_spectre_heavy_needler_0', 'needler'), ('play_death_med_lowpass_0', 'death')):
         shutil.copy(os.path.join(RAW, src + '.ogg'), os.path.join(PACK, 'sounds', 'hce_gorgon', dst + '.ogg'))
-    open(os.path.join(PACK, 'sndinfo.gorgon'), 'w').write(SNDINFO)
+    open(os.path.join(PACK, 'sndinfo.gorgon'), 'w').write(SNDINFO + voice())
     def patch(name, has, fn):
         p = os.path.join(PACK, name); s = open(p).read()
         if has not in s: open(p, 'w').write(fn(s))

@@ -40,10 +40,10 @@ UNITS = {
                                  ('death', 'death_01', False)]),
     # the Leader Overhaul Mod's Flood (its own models and animations, read from the mod's ModData\\art\\flood): 'tall' is
     # the standing height in map units in place of a scale, and the floor is found from the standing pose
-    'FloodAbomination': dict(mod='infantry\\abomination_01', model='abomination_01', skin='abomination_01_df', tall=150, tex=1024,
+    'FloodAbomination': dict(mod='infantry\\abomination_01', model='abomination_01', skin='abomination_01_df', tall=150,
                              clips=[('idle', 'idle_01', True), ('walk', 'walk_01', True), ('melee1', 'attack_01', False), ('melee2', 'attack_02', False),
                                     ('slam', 'slam_attack_01', False), ('spit', 'air_attack_01', False), ('death', 'death_01', False)]),
-    'FloodSpawner': dict(mod='infantry\\spawnerform_01', model='spawnerform_01', skin='spawner_df', tall=96, tex=1024,
+    'FloodSpawner': dict(mod='infantry\\spawnerform_01', model='spawnerform_01', skin='spawner_df', tall=96,
                          clips=[('idle', 'idle_01', True), ('walk', 'walk_01', True), ('melee1', 'attack_01', False), ('spawn', 'attack_spawn_01', False),
                                 ('death', 'death_01', False)]),
     'FloodInfestor': dict(mod='infantry\\infestorform_01', model='infestorform_01', skin='vehinfector_df', tall=36, keep=True,
@@ -165,7 +165,7 @@ def build(name):
     os.makedirs(os.path.join(out, 'skins'), exist_ok=True)
     size = write_iqm(os.path.join(out, name + '.iqm'), joints, meshes, anims)
     from PIL import Image
-    Image.open(os.path.join(raw, u['skin'] + '.ddx')).convert('RGB').resize((u.get('tex', 512),) * 2, Image.LANCZOS).save(os.path.join(out, 'skins', skin + '.png'))
+    unify(Image.open(os.path.join(raw, u['skin'] + '.ddx')).convert('RGB').resize((512, 512), Image.LANCZOS), u.get('keep_hue', 0.25)).save(os.path.join(out, 'skins', skin + '.png'))
     P = meshes[0]['pos']
     print('    ' + ' '.join("case '%s': return %d;" % (c, round(k * 35 / FPS)) for c, k in info.items() if ' ' not in c))
     print('%s.iqm: %d bytes, %d joints, %d tris, bounds %s %s, clips %s' % (name, size, len(joints), len(meshes[0]['tris']), P.min(0).round(0), P.max(0).round(0), info))
@@ -186,6 +186,37 @@ def stand(u, raw, model, bones, bind, pose, G):
     Q = np.concatenate(preview.skin(joints, P, at)); z = Q[:, 2]
     print('    (%s stands %s to %s)' % (u['model'], Q.min(0).round(1), Q.max(0).round(1)))
     return dict(scale=u['tall'] / float(z.max() - z.min()), floor=float(z.min()))
+
+
+# One Flood: Halo Wars' and the mod's colour maps come grey, orange, pink or near black beside the pack's Flood (Halo
+# CE's olive-tan flesh), so each is brought to the pack's own colours: its lightness and its two colour axes (CIE Lab)
+# are moved and spread to match those of the pack's Flood flesh maps (FLESH, read as they stand in the pack), a share
+# of its own colour differences kept ('keep_hue') so that sacs, mouths and bone still read apart. All are 512 square,
+# as the pack's are. (The unused, black parts of a map are left out of the measure and left alone.)
+FLESH = ['FloodCarrier/skins/floodcarrier_floodcarrier_0.png', 'FloodHuman/skins/floodhuman_floodhuman_0.png',
+         'FloodElite/skins/floodcombatelitestealthunarmed_floodelite_0.png', 'FloodMarine/skins/floodmarine_floodmarine_0.png',
+         'FloodInfection/skins/floodinfection_floodinfection_1.png', 'FloodJuggernaut/skins/floodjuggernaut_floodjuggernaut_0.png']
+_flesh = []
+def flesh():
+    from PIL import Image
+    from skimage.color import rgb2lab
+    if not _flesh:
+        px = []
+        for f in FLESH:
+            a = np.asarray(Image.open(os.path.join(PACK, 'models', 'hce', f)).convert('RGB').resize((128, 128), Image.LANCZOS)).reshape(-1, 3)
+            px.append(rgb2lab(a[a.max(1) > 16][None] / 255.0)[0])
+        px = np.concatenate(px); _flesh.extend([px.mean(0), px.std(0)])
+    return _flesh
+def unify(im, keep=0.25):
+    from PIL import Image
+    from skimage.color import rgb2lab, lab2rgb
+    a = np.asarray(im).astype(float) / 255.0; lab = rgb2lab(a); on = np.asarray(im).max(2) > 16
+    m, sd = lab[on].mean(0), lab[on].std(0); fm, fs = flesh()
+    gain = np.array([fs[0] / max(sd[0], 1e-3), (1 - keep) * fs[1] / max(sd[1], 1e-3) + keep, (1 - keep) * fs[2] / max(sd[2], 1e-3) + keep])
+    gain = np.clip(gain, 0.5, 2.0)                                 # (a flat map is not blown up into noise)
+    out = (lab - m) * gain + fm
+    rgb = np.clip(lab2rgb(out), 0, 1); rgb[~on] = a[~on]
+    return Image.fromarray((rgb * 255 + 0.5).astype(np.uint8))
 
 
 def model(cls, name): return '''Model %s

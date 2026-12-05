@@ -10,7 +10,7 @@
 // off you; cover breaks it.
 //
 // A machine (HCE_MachineSize): no blood, no flinching. Its voice is the Artybug's (REV's lines, the HCE/Artybug set:
-// alerts, pain, deaths, a call on finding a lost foe, and its barrage call as the beam opens). Killed, it plays the game's own death (it buckles
+// alerts, pain, deaths, a call on finding a lost foe, and its barrage call as the warning of its side guns). Killed, it plays the game's own death (it buckles
 // and comes down over two and a half seconds) and then blows apart, its hull in pieces.
 //
 // Written by hand (not by build_pack.py): edit it here and in generator/pack/ZScript/HaloCE (repo.json keeps the
@@ -65,7 +65,6 @@ class HCE_LocustBase : HaloDoom_EnemyBase abstract
 	override void HCE_ApplyAnim(Name n, int blend, bool loop)
 	{
 		SetAnimation(n, -1, hce_applyFrame, -1, -1, blend, loop ? SAF_LOOP : 0);
-		if(n == 'fire') HCE_Say('GrenadeThrow', 0.35, 35 * 4);      // the barrage call, as it braces to fire
 	}
 	override void HCE_ResumeAnim()
 	{
@@ -106,59 +105,68 @@ class HCE_LocustBase : HaloDoom_EnemyBase abstract
 	}
 	// ---- its side guns: a gun on each flank beside the centre gun in its head (the user's "each Locust rank to have
 	// its own weapon set, one central gun and two side-mounted guns"). The centre gun is the class's own weapon, fired
-	// by the AI; the two at its sides fire together on their own clock, as the Scarab's battery does, whenever it sees
-	// its enemy within their range: hce_sideShots volleys hce_sideGap tics apart (hce_sidePellets rounds a side in
-	// each, within hce_sideSpread degrees), then hce_sideRest tics (and up to half as many again). A rank sets them in
-	// HCE_SideGuns; none set (the Gorgon): no side guns. Their muzzles: LOC_SIDE_X ahead of its middle, LOC_SIDE_Y out
-	// to each side, LOC_SIDE_Z up.
-	const LOC_SIDE_X = 14.0;
-	const LOC_SIDE_Y = 30.0;
-	const LOC_SIDE_Z = 50.0;
-	String hce_sideShot; Sound hce_sideSound; Color hce_sideFlash;
-	int hce_sideShots, hce_sideGap, hce_sideRest, hce_sidePellets;
-	double hce_sideSpread, hce_sideScale, hce_sideRange; bool hce_sideLob;
-	int hce_sideWait, hce_sideLeft; bool hce_sideSet;
+	// by the AI; the two at its sides are a barrage on their own clock, whenever it sees its enemy within their range,
+	// and it is telegraphed (the user's "The mech hunches down, plays The barrage sound as a warning, then fires their
+	// side mounted guns"): it hunches (its 'fire' clip) and gives its barrage call, and LOC_TELEGRAPH tics later the
+	// guns open. hce_sideShots volleys hce_sideGap tics apart, the left gun first: hce_sideSwap volleys from one side,
+	// then as many from the other, and so on (1: left, right, left...). A volley is hce_sidePellets rounds within
+	// hce_sideSpread degrees. Then hce_sideRest tics (and up to half as many again) before the next warning. So the
+	// Casters and the shrapnel are two blasts, left then right, and the carbines a rapid barrage from both. A rank
+	// sets them in HCE_SideGuns; none set: no side guns. hce_sideAt: the muzzles, ahead of its middle, out to each
+	// side, up. hce_sideOnly: it has no centre gun (the Gorgon: its needles are its barrage).
+	const LOC_TELEGRAPH = 30;
+	String hce_sideShot; Sound hce_sideSound; Color hce_sideFlash; vector3 hce_sideAt;
+	int hce_sideShots, hce_sideGap, hce_sideRest, hce_sidePellets, hce_sideSwap;
+	double hce_sideSpread, hce_sideScale, hce_sideRange; bool hce_sideLob, hce_sideOnly;
+	int hce_sideWait, hce_sideLeft, hce_sideTele; bool hce_sideSet;
 	virtual void HCE_SideGuns() {}
 	void HCE_SideTick()
 	{
-		if(!hce_sideSet) { hce_sideSet = true; hce_sideScale = 1; hce_sidePellets = 1; hce_sideShots = 1; HCE_SideGuns(); hce_sideWait = 50 + random(0, 60); }
-		if(hce_sideShot == "") return;
-		if(health <= 0 || hce_ride || !target || target.health <= 0) { hce_sideLeft = 0; return; }
-		if(--hce_sideWait > 0) return;
-		if(hce_sideLeft <= 0)
+		if(!hce_sideSet)
 		{
-			// a new volley: only with the enemy in sight and in the side guns' reach
+			hce_sideSet = true; hce_sideScale = 1; hce_sidePellets = 1; hce_sideShots = 2; hce_sideSwap = 1; hce_sideGap = 12; hce_sideAt = (14, 30, 50);
+			HCE_SideGuns(); hce_sideWait = 50 + random(0, 60);
+		}
+		if(hce_sideShot == "") return;
+		if(hce_sideOnly) hce_holdFire = true;
+		if(health <= 0 || hce_ride || !target || target.health <= 0) { hce_sideLeft = 0; hce_sideTele = 0; return; }
+		if(hce_sideTele > 0) { if(--hce_sideTele > 0) return; hce_sideLeft = hce_sideShots; }      // (warned: the guns open)
+		else if(--hce_sideWait > 0) return;
+		else if(hce_sideLeft <= 0)
+		{
+			// a new barrage: only with the enemy in sight and in the side guns' reach. Its warning first
 			hce_sideWait = 12;
 			if(!hce_canSee || Distance3D(target) > hce_sideRange || !CheckSight(target)) return;
-			hce_sideLeft = hce_sideShots;
+			HCE_PlayLocked(HCE_A_FIRE);
+			HCE_Say('GrenadeThrow', 1.0, 35 * 2, true);
+			hce_sideTele = LOC_TELEGRAPH;
+			return;
 		}
 		class<Actor> pc = hce_sideShot;
-		if(!pc) return;
-		for(int side = -1; side <= 1; side += 2)
+		if(!pc) { hce_sideLeft = 0; return; }
+		int side = (((hce_sideShots - hce_sideLeft) / max(1, hce_sideSwap)) & 1) ? -1 : 1;      // (1: its left)
+		vector3 from = level.Vec3Offset(pos, (RotateVector((hce_sideAt.x, side * hce_sideAt.y), angle), hce_sideAt.z));
+		for(int i = 0; i < hce_sidePellets; i++)
 		{
-			vector3 from = level.Vec3Offset(pos, (RotateVector((LOC_SIDE_X, side * LOC_SIDE_Y), angle), LOC_SIDE_Z));
-			for(int i = 0; i < hce_sidePellets; i++)
+			Actor shot;
+			if(hce_sideLob)
 			{
-				Actor shot;
-				if(hce_sideLob)
-				{
-					shot = Spawn(pc, from, ALLOW_REPLACE);
-					if(!shot) continue;
-					shot.target = self;
-					if(!HCE_LobAt(shot, from, 48)) { shot.Destroy(); continue; }      // (no room for the arc under this ceiling)
-				}
-				else
-				{
-					vector3 d = level.Vec3Diff(from, target.pos + (0, 0, target.height * 0.5));
-					double a = atan2(d.y, d.x), p = -atan2(d.z, d.xy.Length());
-					hce_fireFrom = from; hce_fireFromSet = true;
-					shot = HCE_FireMuzzle(pc, DeltaAngle(angle, a) + frandom(-hce_sideSpread, hce_sideSpread), DeltaAngle(pitch, p) + frandom(-hce_sideSpread, hce_sideSpread) * 0.6);
-					hce_fireFromSet = false;
-				}
-				if(shot) { shot = HCE_ScaleShot(shot); if(shot && hce_sideScale != 1) shot.scale *= hce_sideScale; }
+				shot = Spawn(pc, from, ALLOW_REPLACE);
+				if(!shot) continue;
+				shot.target = self;
+				if(!HCE_LobAt(shot, from, 48)) { shot.Destroy(); continue; }      // (no room for the arc under this ceiling)
 			}
-			A_SpawnParticle(hce_sideFlash, SPF_FULLBRIGHT, 3, 22, 0, from.x - pos.x, from.y - pos.y, from.z - pos.z);
+			else
+			{
+				vector3 d = level.Vec3Diff(from, target.pos + (0, 0, target.height * 0.5));
+				double a = atan2(d.y, d.x), p = -atan2(d.z, d.xy.Length());
+				hce_fireFrom = from; hce_fireFromSet = true;
+				shot = HCE_FireMuzzle(pc, DeltaAngle(angle, a) + frandom(-hce_sideSpread, hce_sideSpread), DeltaAngle(pitch, p) + frandom(-hce_sideSpread, hce_sideSpread) * 0.6);
+				hce_fireFromSet = false;
+			}
+			if(shot) { shot = HCE_ScaleShot(shot); if(shot && hce_sideScale != 1) shot.scale *= hce_sideScale; }
 		}
+		A_SpawnParticle(hce_sideFlash, SPF_FULLBRIGHT, 3, 22, 0, from.x - pos.x, from.y - pos.y, from.z - pos.z);
 		A_StartSound(hce_sideSound, CHAN_AUTO, CHANF_OVERLAP, 0.7, 0.7);
 		hce_sideWait = --hce_sideLeft > 0 ? hce_sideGap : hce_sideRest + random(0, hce_sideRest / 2);
 	}
@@ -195,7 +203,7 @@ class HCE_LocustBase : HaloDoom_EnemyBase abstract
 }
 
 // HCE_Locust: the purple one, 500 health: the beam in its head, and a charged Plasma Caster at each side (the
-// Caster's cluster shot, lobbed: one from each every seven seconds or so, out to 1400 units). To re-stat it without editing this file, an HCEVARS lump (docs/PACK_README.md)
+// Caster's cluster shot, lobbed: the left one, then the right, every seven seconds or so, out to 1400 units). To re-stat it without editing this file, an HCEVARS lump (docs/PACK_README.md)
 class HCE_Locust : HCE_LocustBase
 {
 	//$Category "Halo CE/Covenant/Locust"
@@ -244,7 +252,8 @@ class HCE_Locust : HCE_LocustBase
 // and each with a weapon set of its own (the user's "Give the major a red plasma machine gun. Ultra can have a fuel
 // rod and two side mounted Covenant carbine machine guns").
 // The Major (red): a red plasma machine gun in its head (HCE_LocustPlasma: 20 to 30 bolts, one every 3 tics), and at
-// each side the Spiker's shrapnel blast made bigger (HCE_LocustShrapnel: ten pieces a side, close in).
+// each side the Spiker's shrapnel blast made bigger (HCE_LocustShrapnel: ten pieces a blast, the left then the right,
+// close in).
 class HCE_LocustMajor : HCE_Locust
 {
 	//$Category "Halo CE/Covenant/Locust"
@@ -269,7 +278,8 @@ class HCE_LocustMajor : HCE_Locust
 	}
 }
 // The Ultra (white): the fuel rod cannon in its head (a rod at a time, as slowly as the fuel rod gun cycles), and a
-// Covenant carbine machine gun at each side (ten rounds a side, one every 3 tics, then two to three seconds).
+// Covenant carbine machine gun at each side (a barrage of twenty rounds, a round every 2 tics from one side and
+// then the other, then two to three seconds).
 class HCE_LocustUltra : HCE_Locust
 {
 	//$Category "Halo CE/Covenant/Locust"
@@ -289,7 +299,7 @@ class HCE_LocustUltra : HCE_Locust
 	}
 	override void HCE_SideGuns()
 	{
-		hce_sideShot = "HCE_CarbineRound"; hce_sideShots = 10; hce_sideGap = 3; hce_sideSpread = 1.5; hce_sideRange = 2400;
+		hce_sideShot = "HCE_CarbineRound"; hce_sideShots = 20; hce_sideGap = 2; hce_sideSpread = 1.5; hce_sideRange = 2400;
 		hce_sideRest = 70; hce_sideSound = "Halo/Weapons/Carbine/Fire"; hce_sideFlash = "80FF60";
 	}
 }

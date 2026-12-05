@@ -3,13 +3,14 @@
 //
 // Its body is the Leader Overhaul Mod's (v1.7.1, for Halo Wars: Definitive Edition; generator/gorgon_hw.py converts
 // the mod's model and animations and writes models/hce/Gorgon): two legs under a long shell set with heavy needles.
-// It walks to where it has a line, stands off and looses volleys of five homing needles (the Needler's, each half
-// again as strong) from the shell, two to three seconds between volleys: a Revenant's homing rockets, the
+// It walks to where it has a line, stands off and looses barrages of homing needles (the Needler's, each half
+// again as strong) from the two sides of the shell, five from the left and five from the right, warned by its
+// hunching down and its barrage call a second before, two to three seconds between barrages: a Revenant's homing rockets, the
 // Covenant's way. Cover breaks the needles' track; in the open they find you.
 //
 // A machine as the Locust is (it is one of that class's kind: no blood, no flinching, the Locust's walking sound):
 // killed, it plays its own death and then blows apart. Its voice is its own (REV's lines, the HCE/Gorgon set: alerts,
-// pain, deaths, a call on finding a lost foe, and its barrage call as a volley opens).
+// pain, deaths, a call on finding a lost foe, and its barrage call as the warning of a barrage).
 //
 // Written by hand (not by build_pack.py): edit it here and in generator/pack/ZScript/HaloCE (repo.json keeps the
 // two the same).
@@ -55,6 +56,14 @@ class HCE_Gorgon : HCE_LocustBase
 		HaloDoom_EnemyBase.HCE_Voices "Gorgon";
 		HaloDoom_EnemyBase.HCE_FireSounds "HCE/Gorgon/Needler", "", "", "";
 		HaloDoom_EnemyBase.HCE_UnitSounds "", "", "HCE/Gorgon/Death";
+	}
+	// Its needles are its barrage (HCE_LocustBase.HCE_SideTick), from the two sides of its shell, with the Locust's
+	// warning: it hunches and gives its barrage call, then five needles from the left of the shell and five from the
+	// right, four tics apart. It has no other gun (hce_sideOnly: the weapon above is what it stands off by, not fired).
+	override void HCE_SideGuns()
+	{
+		hce_sideShot = "HCE_Needle"; hce_sideShots = 10; hce_sideSwap = 5; hce_sideGap = 4; hce_sideSpread = 2; hce_sideRange = 1400;
+		hce_sideRest = 80; hce_sideSound = "HCE/Gorgon/Needler"; hce_sideFlash = "FF60E0"; hce_sideAt = (30, 14, 78); hce_sideOnly = true;
 	}
 	override int HCE_MachineSize() { return 2; }
 	override int HCE_MachineWreckAfter() { return 83; }

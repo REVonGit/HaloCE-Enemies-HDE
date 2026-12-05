@@ -5512,6 +5512,7 @@ class HaloDoom_EnemyBase : Actor abstract
 	static Actor HCE_MPShot(Actor shot)
 	{
 		if(!shot || !HCE_MPLoaded()) return shot;
+		if(shot is "HCE_LocustPlasma") return shot;      // (the Locust Major's red bolts: a gun of its own, no Spartan's)
 		double dmg = 0, edmg = 0;
 		let hp = HaloProjectile(shot); let sp = HaloSlowProjectile(shot);
 		if(hp) { dmg = hp.truedamage; edmg = hp.explode_dmg; } else if(sp) { dmg = sp.truedamage; edmg = sp.explode_dmg; }

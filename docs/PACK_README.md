@@ -145,8 +145,8 @@ Each spawn rolls from a weighted mix, so a room of Zombiemen isn't all Grunts. T
 | Pain Elemental | the Engineer, and once the Flood is out half of them Halo Wars' Bomber form (the Digsite enemies' mix, below); the Bomber form and the Flood Carrier when `hce_digsite_spawns` is 0 |
 | Revenant | Spec-Ops fuel-rod Grunts, Spec-Ops needler Elites (homing needles), Spec-Ops needler Grunts |
 | Mancubus | Hunter pair: blue 34%, White 33%, Red 32% |
-| Arch-Vile | sword Elite Commander, plasma-rifle Commander, sword Stealth Major |
-| Cyberdemon | Hunter pair: Major 42% (2× health), White 37% / Red 20% (3× health) |
+| Arch-Vile | the Ultra Zealot: energy sword and arm shield |
+| Cyberdemon | the Drinol Alpha (the Digsite enemies' war beast; the lesser Drinol is spawned by nothing); now and then, once the Flood is out, the Flood Abomination. With `hce_digsite_spawns` 0: a Hunter pair, Major 42% (2× health), White 37% / Red 20% (3× health) |
 | Spider Mastermind | the Scarab (3000 health) |
 | Wolfenstein SS | armed Flood Humans (assault rifle, pistol, shotgun, needler; rockets on hard) |
 
@@ -796,7 +796,6 @@ More enemies from the [Digsite](https://github.com/digsite/h1) source assets, pl
 | HellKnight (rolls first) | 25 / 30 / 35% | Brute Minors (plasma rifle, assault rifle) and Majors (Spiker, shotgun) |
 | Revenant (rolls first) | 20 / 25 / 30% | shotgun and plasma-rifle Captains, Spiker Majors, assault-rifle Honor Guards |
 | BaronOfHell | 20 / 25 / 30% | **Brute Chieftain** (still counts as a Baron, so E1M8-style boss exits work) |
-| Archvile (rolls first) | 20 / 25 / 30% | Honor Guard Brutes |
 | PainElemental | 50% once the Flood is out | Halo Wars' Bomber form |
 | PainElemental | **always** (the rest) | Engineer |
 | Demon | 4 / 7 / 10% once the Flood is out | Halo Wars' Thrasher form |
@@ -804,7 +803,6 @@ More enemies from the [Digsite](https://github.com/digsite/h1) source assets, pl
 | Spectre | 25 / 30 / 35% | Blind Wolf |
 | HellKnight | 15 / 20 / 25% | Major/Minor/Spec-Ops carbine and Major pulse-carbine Elites |
 | Revenant | 15 / 20 / 25% | Spec-Ops/Major pulse-carbine Elites (homing fits the Revenant), Spec-Ops carbine Elite, beam-rifle Slug Man |
-| Archvile | 10 / 12 / 15% | Commander carbine or pulse-carbine Elite |
 | **Cyberdemon** | **always** | Drinol boss (`HCE_BossCyberdemonDrinol`), unless `hce_digsite_spawns` is 0, which hands it back to the main pack's Hunter bosses |
 
 DoomEdNums 30400–30417, in release order: `HCE_Drinol`, the four carbine Elites, both Slug Men, `HCE_Random{Drinol,EliteRifle,SlugMan}` (30400–30409); `HCE_BlindWolf` (30410) and `HCE_RandomBlindWolf` (30411); 30412 and 30413 (SPV3's Thorn Beast and its random spawner, since taken out: too limited an enemy) are retired; the four pulse-carbine Elites (30414–30417). `HCE_RandomEliteRifle` now includes the pulse-carbine Elites. `HCE_Engineer` is 30418 and `HCE_RandomEngineer` is 30419; `HCE_DronePlasmaPistol` is 30420 and `HCE_RandomDrone` 30421; the Brutes are 30422–30430 (the Chieftain is 30430) and `HCE_RandomBrute` 30431; the Halo 2 Jackals are `HCE_JackalUltraPlasmaRifle` (keeps 30248), `HCE_JackalZealotSpiker` 30433, `HCE_JackalSniperBeamRifle` 30434, `HCE_RandomH2Jackal` 30435, and the Marksmen `HCE_JackalMarksmanPlasmaCarbine` 30436 and `HCE_JackalMarksmanPulseCarbine` 30437; the Drones `HCE_DroneNeedler` 30438, `HCE_DronePlasmaRifle` 30439 and `HCE_DroneSpiker` 30440, and the ranked Drones 30489–30496; the helmeted Halo 2 Major `HCE_JackalMajorHelmetPlasmaRifle` 30497 (30498–30500 are retired). The Ultra Zealot is `HCE_EliteUltraZealotEnergySword` 30455 and `HCE_RandomEliteZealot` 30432; the Brute Stalker `HCE_BruteStalkerSpiker` 30456, and the carbine Honor Guard and Ranger Elites `HCE_EliteHonorGuardPlasmaCarbine` 30457 and `HCE_EliteRangerPlasmaCarbine` 30458. Every released class keeps its number for good: the generator pins them (`ednum_pins.json`). DoomEdNums 30900–30931 are the core pack's variant things, `HCE_Variant0` to `HCE_Variant31` (see [Your own variants](#your-own-variants-hcevars)).

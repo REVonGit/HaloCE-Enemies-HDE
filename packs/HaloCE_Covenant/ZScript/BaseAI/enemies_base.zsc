@@ -8480,6 +8480,9 @@ class HaloDoom_EnemyBase : Actor abstract
 		if(seat == "-") seat = hce_rideBench;
 		Name f = HCE_RideBody();
 		if(f == 'Marine') return seat == "p-riderlf" || seat == "p-riderlm" || seat == "p-riderrf" || seat == "p-riderrm";
+		// (the Digsite add-on's two Elite bodies have a vehicle's seats but not the Spirit's bay: their models carry no
+		// 'cd-passenger' clips, and asking for one filled the console with "Could not find animation cd-passenger idle")
+		if(self is "HCE_EliteRifleBase" || self is "HCE_EliteZealotBase") return false;
 		return f != 'None' && seat == "";
 	}
 	double HCE_RideTurn() { return HCE_RideBody() == 'Hunter' ? 90 : 0; }

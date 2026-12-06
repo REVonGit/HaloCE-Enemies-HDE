@@ -4728,10 +4728,10 @@ class HaloDoom_EnemyBase : Actor abstract
 		{
 			if(hce_shotsLeft > 0) HCE_EndBurst(0.5);
 			if(hce_chargeTics > 0) { hce_chargeTics = 0; A_StopSound(CHAN_7); hce_sepTics = 20; }
-			HCE_FuelRodDrop();
+			HCE_FuelRodDrop(); hce_snipeTics = 0; hce_snipeReady = false;
 			return;
 		}
-		if(HCE_FuelRodCharging()) return;
+		if(HCE_FuelRodCharging() || HCE_Sniping()) return;
 		if(hce_chargeTics > 0)
 		{
 			HCE_FaceTarget();
@@ -4778,7 +4778,7 @@ class HaloDoom_EnemyBase : Actor abstract
 		// arching their shots")
 		if(!bHCE_Lobbed && !HCE_ArcOpen((class<Actor>)(hce_projectile))) { hce_sepTics = 20; return; }
 		if(HCE_FriendInFire()) { hce_sepTics = 8; return; }             // a friend in the way: step aside first
-		if(HCE_FuelRodCharge()) return;                                 // (a fuel rod gun charges first)
+		if(HCE_FuelRodCharge() || HCE_SnipeStart()) return;             // (a fuel rod gun charges first; a sniper's takes aim)
 		hce_shotsLeft = random(hce_patShotsMin, max(hce_patShotsMin, hce_patShotsMax));
 		if(level.maptime < hce_suppressUntil) hce_shotsLeft *= 2;          // suppressing: long bursts
 		if(hce_gunBurst > 0) hce_shotsLeft = min(hce_shotsLeft, hce_gunBurst);   // (but no longer than the gun's burst)
@@ -4941,6 +4941,57 @@ class HaloDoom_EnemyBase : Actor abstract
 		return false;
 	}
 	void HCE_FuelRodDrop() { if(hce_frCharge > 0) { hce_frCharge = 0; A_StopSound(CHAN_7); } hce_frReady = false; }
+
+	// ------------------------------------------------------------------
+	// A sniper's shot is seen coming (the user's "do a passover on enemy aiming behavior to ensure that no weapon is
+	// too accurate or bullshit in enemy npc hands"). The guns whose round is there the moment it is fired and that
+	// fire it singly (a round of 1400 units a tic or more, three or fewer to a burst: the sniper rifle, HDE's beam
+	// rifle, the Binary Rifle) gave the player nothing to see and nothing to do about it: the shot was laid on him
+	// and arrived. Against a player such a gun now takes aim first, HCE_SNIPE_AIM tics with the sniper's glint at its
+	// muzzle (and, an energy rifle, a thin aiming laser), its line swinging onto him no faster than the beam rifle's
+	// does; for the last HCE_SNIPE_LOCK tics the line is held where it is, and the round goes down that line, not at
+	// where he is by then. Keep moving and it misses; stand in the laser and it does not. (Halo 2's held beam has its
+	// own aim-up: HCE_FireBeamRifle. Allies, and enemies shooting at each other, fire as they did.)
+	const HCE_SNIPE_AIM = 28;
+	const HCE_SNIPE_LOCK = 7;
+	int hce_snipeTics, hce_snipeUntil; bool hce_snipeReady; double hce_snipeAng, hce_snipePit;
+	bool HCE_SnipeGun() { return !HCE_TrueAim() && hce_projSpeed >= 1400 && hce_patShotsMax > 0 && hce_patShotsMax <= 3 && hce_projectile != 'HCE_H2BeamShot' && !bHCE_Beam && !bHCE_Lobbed; }
+	// (a burst is about to open: true if the gun has to take aim first, and starts it)
+	bool HCE_SnipeStart()
+	{
+		if(hce_snipeReady) { hce_snipeReady = false; return false; }
+		if(!HCE_SnipeGun() || !target) return false;
+		hce_snipeTics = HCE_SNIPE_AIM;
+		vector3 d = level.Vec3Diff(pos + (0, 0, height * 0.5 + hce_gunOffset.z), HCE_AimPoint());
+		hce_snipeAng = atan2(d.y, d.x); hce_snipePit = -atan2(d.z, d.xy.Length());
+		return true;
+	}
+	// (a firing tic: true while it takes aim)
+	bool HCE_Sniping()
+	{
+		if(hce_snipeTics <= 0 || !target) { hce_snipeTics = 0; return false; }
+		HCE_FaceTarget();
+		double gz = height * 0.5 + hce_gunOffset.z;
+		vector3 from = Vec3Angle(hce_gunOffset.x, angle, gz);
+		if(hce_snipeTics > HCE_SNIPE_LOCK)
+		{
+			vector3 d = level.Vec3Diff(from, HCE_AimPoint());
+			hce_snipeAng += clamp(DeltaAngle(hce_snipeAng, atan2(d.y, d.x)), -HCE_BEAM_AIM_TURN, HCE_BEAM_AIM_TURN);
+			hce_snipePit += clamp(-atan2(d.z, d.xy.Length()) - hce_snipePit, -HCE_BEAM_AIM_TURN * 0.6, HCE_BEAM_AIM_TURN * 0.6);
+		}
+		HCE_SniperGlint(level.Vec3Diff(pos, from), HCE_SNIPE_AIM - hce_snipeTics);
+		String pn = String.Format("%s", hce_projectile);
+		if(pn.IndexOf("Beam") >= 0 || pn.IndexOf("Binary") >= 0)
+		{
+			FLineTraceData lt;
+			LineTrace(hce_snipeAng, hce_maxRange, hce_snipePit, TRF_THRUSPECIES | TRF_THRUACTORS, gz, hce_gunOffset.x, 0, lt);
+			vector3 to = lt.HitType != TRACE_HitNone ? lt.HitLocation : from + (cos(hce_snipeAng) * cos(hce_snipePit), sin(hce_snipeAng) * cos(hce_snipePit), -sin(hce_snipePit)) * hce_maxRange;
+			HCE_AimLaser(from, to);
+		}
+		if(--hce_snipeTics > 0) return true;
+		hce_snipeReady = true; hce_snipeUntil = level.maptime + 2;      // (the round: down the line it held)
+		return false;
+	}
 
 	// hce_burstpause CVar: >1 = longer pauses between bursts (easier)
 	static double HCE_PauseScale()
@@ -5156,6 +5207,7 @@ class HaloDoom_EnemyBase : Actor abstract
 			vector3 diff = level.Vec3Diff(from, aimPos);
 			double aAng = atan2(diff.y, diff.x);
 			double aPit = -atan2(diff.z, diff.xy.Length());
+			if(level.maptime <= hce_snipeUntil) { aAng = hce_snipeAng; aPit = hce_snipePit; }      // (a sniper's round: down the line it held, HCE_Sniping)
 			for(int i = 0; i < n; i++)
 			{
 				let shot = HCE_FireMuzzle(pc,
@@ -5784,11 +5836,11 @@ class HaloDoom_EnemyBase : Actor abstract
 		double v = shot.vel.Length();
 		if(v < 1 || !target) return;
 		double g = max(0.01, level.gravity * (CurSector ? CurSector.gravity : 1.0) * shot.Gravity * 0.00125);
-		// (a fuel rod is not aimed at the body: it is put on the ground by its target, a little short of him and to
+		// (a fuel rod, and a rocket, fired at a player is not aimed at the body: it is put on the ground by its target, a little short of him and to
 		// one side or the other, and its blast and its cloud do the work; and it leads him by half. The user's "enemy
 		// npcs with fuel rods should not try to go for direct hits, instead they should try and let spash damage and
 		// the smoke do the work")
-		String sc = shot.GetClassName(); sc = sc.MakeLower(); bool splash = sc.IndexOf("fuelrod") >= 0;
+		String sc = shot.GetClassName(); sc = sc.MakeLower(); bool splash = !HCE_TrueAim() && (sc.IndexOf("fuelrod") >= 0 || sc.IndexOf("rocket") >= 0);
 		vector3 base = target.pos + (0, 0, target.height * 0.45); double lead = 1.0;
 		if(splash)
 		{

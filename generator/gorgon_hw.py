@@ -45,10 +45,9 @@ def raster(meshes, vals, size):
 
 # its colours: the original Gorgon's (the user's picture of Ensemble's model: "make the color scheme similar to the OG
 # gorgon"): weathered lavender armour, cobalt blue on its thighs and in a stripe down the top of its shell, a near
-# black frame, warm lights, and needles of pale ice
+# black frame, and needles of pale ice
 LAVENDER = (182, 132, 214)
 COBALT = (44, 78, 226)
-WARM = (255, 222, 150)
 ICE = ((120, 200, 255), (244, 252, 255))
 def paint(raw, out, meshes):
     """skins/gorgon.png and its bright map, gorgon_bright.png: the mod's grey colour map painted in the original
@@ -63,11 +62,15 @@ def paint(raw, out, meshes):
     shell = np.zeros(df.shape[:2] + (1,)); shell[:, SIZE[0] * 47 // 100:] = 1                     # the map's right half: the shell's pieces
     sat *= shell; shell *= 1 - sat
     PLATE = 0.44 / 0.84
-    lit = np.where(shell > 0.5, lum ** 0.62, lum * (PLATE * (1 - xf) + xf))
+    # (the shell's light held under 0.6: lifted further, its bright end went white under the shine and the lights on it;
+    # the user's "the back is looking kinda deep fried with all of those blown out colors")
+    lit = np.where(shell > 0.5, np.minimum(lum ** 0.62, 0.52), lum * (PLATE * (1 - xf) + xf))
     grey = np.repeat(lit, 3, axis=2) * 255.0
     xs = xf * (1 - shell)                                                                         # (the shell is plate too)
     cubes, gain = L.RANKS[0][2], L.RANKS[0][3]
-    sk = L.plate_skins(grey, xs, meshes, 'gorgon', [('lav', LAVENDER, cubes, gain), ('blue', COBALT, cubes, gain * 1.15)])
+    shine = L.SHINE; L.SHINE = 0.5                # (a duller shine than the Locust's: the original is weathered, not polished)
+    sk = L.plate_skins(grey, xs, meshes, 'gorgon', [('lav', LAVENDER, cubes, gain), ('blue', COBALT, cubes, gain)])
+    L.SHINE = shine
     # where the blue goes (the model's own axes: x down, y across)
     from iqm import read_iqm
     m = meshes[0]; names = [j[0] for j in read_iqm(os.path.join(out, '..', 'Gorgon.iqm'))[0]]
@@ -77,13 +80,8 @@ def paint(raw, out, meshes):
     blue = np.asarray(Image.fromarray((np.clip(blue[..., 0], 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.2)), float)[..., None] / 255.0
     rgb = (sk['lav'] * (1 - blue) + sk['blue'] * blue) * 255.0
     rgb = rgb * (1 - 0.45 * xs)                                                                   # (its frame near black)
-    # its lights: the thin bright lines inlaid in the shell and the grille at its nose (what stands out of its own
-    # blurred self), warm
-    soft = np.asarray(Image.fromarray((lum[..., 0] * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(5)), float)[..., None] / 255.0
-    line = np.clip((lum - soft - 0.15) / 0.10, 0, 1) * shell * np.clip((lum - 0.58) / 0.14, 0, 1)
-    line = np.asarray(Image.fromarray((line[..., 0] * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.7)), float)[..., None] / 255.0
-    line = np.clip(line * 1.6, 0, 1)
-    rgb = rgb * (1 - line) + np.array(WARM, float) * line
+    # (no lights on the shell: lit, its seams and the grille at its end burned out to yellow-white)
+    line = np.zeros_like(lum)
     # the needles: ice, blue at the root to white at the light
     nl = np.clip(lum * 1.15, 0, 1) ** 1.6
     crystal = np.array(ICE[0], float) * (1 - nl) + np.array(ICE[1], float) * nl

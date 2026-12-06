@@ -229,7 +229,7 @@ class HCE_LocustBase : HaloDoom_EnemyBase abstract
 	override vector3 HCE_MuzzleAt(Name anim) { return hce_gunOffset; }
 }
 
-// HCE_Locust: the purple one, 500 health: the beam in its head, and a charged Plasma Caster at each side (the
+// HCE_Locust: the purple one, 1000 health: the beam in its head, and a charged Plasma Caster at each side (the
 // Caster's cluster shot, lobbed: the left one, then the right, every seven seconds or so, out to 1400 units). To re-stat it without editing this file, an HCEVARS lump (docs/PACK_README.md)
 class HCE_Locust : HCE_LocustBase
 {
@@ -238,7 +238,7 @@ class HCE_Locust : HCE_LocustBase
 	//$Sprite "HU00A0"
 	Default
 	{
-		Health 500;
+		Health 1000;      // (twice what it was, and its ranks: the user's "gorgon and locuust need a durability buff")
 		Speed 2.8;
 		HaloDoom_EnemyBase.HCE_Type 13;
 		HaloDoom_EnemyBase.HCE_Variant "locust";
@@ -288,7 +288,7 @@ class HCE_LocustMajor : HCE_Locust
 	//$Sprite "HU8NA0"
 	Default
 	{
-		Health 750;
+		Health 1500;
 		Tag "Locust Major";
 		HaloDoom_EnemyBase.HCE_Variant "locust major";
 		HaloDoom_EnemyBase.HCE_Weapon "HCE_LocustPlasma", 1, 10.00, 1.50, 2400;
@@ -314,7 +314,7 @@ class HCE_LocustUltra : HCE_Locust
 	//$Sprite "HU8OA0"
 	Default
 	{
-		Health 1000;
+		Health 2000;
 		Tag "Locust Ultra";
 		HaloDoom_EnemyBase.HCE_Variant "locust ultra";
 		HaloDoom_EnemyBase.HCE_Weapon "HCE_FuelRodBolt", 1, 0.80, 3.00, 2400;

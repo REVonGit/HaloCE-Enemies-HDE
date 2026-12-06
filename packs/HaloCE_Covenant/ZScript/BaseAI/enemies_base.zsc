@@ -4491,7 +4491,8 @@ class HaloDoom_EnemyBase : Actor abstract
 		if(hce_holdFire) { if(hce_shotsLeft > 0) HCE_StopFireLoop(); hce_shotsLeft = 0; hce_chargeTics = 0; return; }   // "hold fire"
 		if(hce_patShotsMax > 0) { HCE_UpdatePattern(dist); return; }
 		// legacy: Halo burst duration / separation
-		if(!hce_canSee || dist > hce_maxRange) { hce_burstTics = 0; return; }
+		if(!hce_canSee || dist > hce_maxRange) { hce_burstTics = 0; HCE_FuelRodDrop(); return; }
+		if(HCE_FuelRodCharging()) return;
 		if(hce_burstTics > 0)
 		{
 			hce_burstTics--;
@@ -4510,6 +4511,7 @@ class HaloDoom_EnemyBase : Actor abstract
 			if(HCE_AmmoCheck()) return;
 			{ int w = HCE_GunNotReady(); if(w > 0) { hce_sepTics = w; return; } }      // (the gun's own recovery after its last burst)
 			if(HCE_FriendInFire()) { hce_sepTics = 8; return; }
+			if(HCE_FuelRodCharge()) return;
 			hce_burstTics = max(1, int(35 * frandom(hce_burstMin, hce_burstMax)));
 			HCE_GunLimits();
 			if(hce_gunBurst > 0) hce_burstTics = min(hce_burstTics, max(1, (hce_gunBurst - 1) * max(1, hce_gunTics) + 1));   // (no more rounds than the gun's burst)
@@ -4726,8 +4728,10 @@ class HaloDoom_EnemyBase : Actor abstract
 		{
 			if(hce_shotsLeft > 0) HCE_EndBurst(0.5);
 			if(hce_chargeTics > 0) { hce_chargeTics = 0; A_StopSound(CHAN_7); hce_sepTics = 20; }
+			HCE_FuelRodDrop();
 			return;
 		}
+		if(HCE_FuelRodCharging()) return;
 		if(hce_chargeTics > 0)
 		{
 			HCE_FaceTarget();
@@ -4774,6 +4778,7 @@ class HaloDoom_EnemyBase : Actor abstract
 		// arching their shots")
 		if(!bHCE_Lobbed && !HCE_ArcOpen((class<Actor>)(hce_projectile))) { hce_sepTics = 20; return; }
 		if(HCE_FriendInFire()) { hce_sepTics = 8; return; }             // a friend in the way: step aside first
+		if(HCE_FuelRodCharge()) return;                                 // (a fuel rod gun charges first)
 		hce_shotsLeft = random(hce_patShotsMin, max(hce_patShotsMin, hce_patShotsMax));
 		if(level.maptime < hce_suppressUntil) hce_shotsLeft *= 2;          // suppressing: long bursts
 		if(hce_gunBurst > 0) hce_shotsLeft = min(hce_shotsLeft, hce_gunBurst);   // (but no longer than the gun's burst)
@@ -4900,6 +4905,43 @@ class HaloDoom_EnemyBase : Actor abstract
 		hce_shotsLeft = 0;
 	}
 
+	// ------------------------------------------------------------------
+	// The fuel rod's charge-up (the user's "give all enemies with the fuelrod a telegraphed charge up. There should be a
+	// chargeup sound in the fuel rod folder"): whoever fires fuel rods (a projectile with "fuelrod" in its name: the
+	// Elites', the Grunts', the Hunters', the Flood's, the Locust Ultra's) charges the gun before each burst of them:
+	// HDE's own charge sound (its Sounds/FuelRod/FR_Burst_Charge, named HCE/FuelRod/Charge in sndinfo.fuelrod) and
+	// green light gathering at the gun for HCE_FR_CHARGE tics, facing its target; then the burst. Losing its target
+	// drops the charge.
+	const HCE_FR_CHARGE = 34;
+	int hce_frCharge; bool hce_frReady;
+	// (a burst is about to open: true if the gun has to charge first, and starts it)
+	bool HCE_FuelRodCharge()
+	{
+		if(hce_frReady) { hce_frReady = false; return false; }
+		String p = String.Format("%s", hce_projectile); p = p.MakeLower();
+		if(p.IndexOf("fuelrod") < 0) return false;
+		hce_frCharge = HCE_FR_CHARGE;
+		A_StartSound("HCE/FuelRod/Charge", CHAN_7, 0, 1.0, 0.6);
+		return true;
+	}
+	// (a firing tic: true while it charges)
+	bool HCE_FuelRodCharging()
+	{
+		if(hce_frCharge <= 0) return false;
+		HCE_FaceTarget();
+		vector3 g = HCE_Muzzle(); vector2 o = RotateVector((g.x + radius * 0.5, -g.y), angle);
+		double k = 1.0 - double(hce_frCharge) / HCE_FR_CHARGE;
+		for(int i = 0; i < 2; i++)
+		{
+			vector3 r = (frandom(-1, 1), frandom(-1, 1), frandom(-1, 1)) * (14 - 8 * k);
+			A_SpawnParticle("60FF40", SPF_FULLBRIGHT, 6, 3 + 5 * k, 0, o.x + r.x, o.y + r.y, height * 0.5 + g.z + r.z, -r.x / 6, -r.y / 6, -r.z / 6);
+		}
+		if(--hce_frCharge > 0) return true;
+		hce_frReady = true;
+		return false;
+	}
+	void HCE_FuelRodDrop() { if(hce_frCharge > 0) { hce_frCharge = 0; A_StopSound(CHAN_7); } hce_frReady = false; }
+
 	// hce_burstpause CVar: >1 = longer pauses between bursts (easier)
 	static double HCE_PauseScale()
 	{
@@ -4914,13 +4956,16 @@ class HaloDoom_EnemyBase : Actor abstract
 	// Halo 2's beam rifle, the way HaloDoom's behaves: a held purple beam that cooks whatever it stays on. Each burst
 	// is ~1 s of beam (one trace a tic); the damage climbs while it holds the same target (to 3x in half a second)
 	// and resets when it slips off. Between bursts the rifle cools down. The aim is the API's slow-tracking aim
-	// point, so strafing drags the beam off you.
+	// point, and the rifle itself turns toward it only so fast, so strafing drags the beam off you.
 	// Each burst opens with ~0.9 s of aiming: a purple sniper glint flashes at the rifle and a thin, harmless
 	// targeting laser runs to where it's aiming; then the beam fires, drawn with HaloDoom Evolved's own beam rifle
 	// laser (the purple beam with its pink core, fading and spreading when it stops).
 	Actor hce_beamVictim;
 	double hce_beamRamp;
 	const HCE_BEAM_AIM = 30;
+	const HCE_BEAM_AIM_TURN = 2.5;      // degrees a tic the rifle turns as it takes aim
+	const HCE_BEAM_TURN = 0.75;         // and with the beam on
+	double hce_beamAng, hce_beamPit;
 	// One tic of the Halo 2 beam rifle burst: the first HCE_BEAM_AIM tics are a glint and a targeting laser, then a held
 	// beam traced to hce_maxRange doing 3 x ramp (to 3x after half a second on the same victim, reset off it) scaled by
 	// HCE_DamageScale. To change the aim-up, edit HCE_BEAM_AIM; the damage, the 3.0 and the 2.0 / 17 ramp.
@@ -4933,6 +4978,18 @@ class HaloDoom_EnemyBase : Actor abstract
 		vector3 diff = level.Vec3Diff(from, ap);
 		double ang = atan2(diff.y, diff.x);
 		double pit = -atan2(diff.z, diff.xy.Length());
+		// (the rifle turns only so fast: HCE_BEAM_AIM_TURN degrees a tic while it takes aim, HCE_BEAM_TURN once the
+		// beam is on, so a target that keeps moving walks out of it and the beam has to be brought back onto him. It
+		// was laid on the aim point afresh every tic and never left him: the user's "The beam rifle sniper is way too
+		// accurate, and unfun to fight against")
+		if(hce_burstShot == 0) { hce_beamAng = ang; hce_beamPit = pit; }
+		else
+		{
+			double lim = hce_burstShot < HCE_BEAM_AIM ? HCE_BEAM_AIM_TURN : HCE_BEAM_TURN;
+			hce_beamAng += clamp(DeltaAngle(hce_beamAng, ang), -lim, lim);
+			hce_beamPit += clamp(pit - hce_beamPit, -lim * 0.6, lim * 0.6);
+		}
+		ang = hce_beamAng; pit = hce_beamPit;
 		FLineTraceData lt;
 		LineTrace(ang, hce_maxRange, pit, TRF_THRUSPECIES, gz, hce_gunOffset.x, 0, lt);
 		vector3 to = lt.HitType != TRACE_HitNone ? lt.HitLocation : from + (cos(ang) * cos(pit), sin(ang) * cos(pit), -sin(pit)) * hce_maxRange;
@@ -5727,12 +5784,24 @@ class HaloDoom_EnemyBase : Actor abstract
 		double v = shot.vel.Length();
 		if(v < 1 || !target) return;
 		double g = max(0.01, level.gravity * (CurSector ? CurSector.gravity : 1.0) * shot.Gravity * 0.00125);
-		vector3 aim = target.pos + (0, 0, target.height * 0.45);
+		// (a fuel rod is not aimed at the body: it is put on the ground by its target, a little short of him and to
+		// one side or the other, and its blast and its cloud do the work; and it leads him by half. The user's "enemy
+		// npcs with fuel rods should not try to go for direct hits, instead they should try and let spash damage and
+		// the smoke do the work")
+		String sc = shot.GetClassName(); sc = sc.MakeLower(); bool splash = sc.IndexOf("fuelrod") >= 0;
+		vector3 base = target.pos + (0, 0, target.height * 0.45); double lead = 1.0;
+		if(splash)
+		{
+			vector2 back = level.Vec2Diff(target.pos.xy, pos.xy); if(back.Length() > 1) back = back.Unit(); else back = (1, 0);
+			vector2 o = back * frandom(30, 80) + (-back.y, back.x) * frandom(-55, 55);
+			base = (target.pos.xy + o, target.floorz + 4); lead = 0.5;
+		}
+		vector3 aim = base;
 		for(int k = 0; k < 2; k++)                                     // lead by the flight time (twice to settle)
 		{
 			vector3 d = level.Vec3Diff(shot.pos, aim);
 			double t = d.xy.Length() / max(1.0, v * 0.8);
-			aim = target.pos + (target.vel.xy * min(t, 70), target.height * 0.45);
+			aim = base + (target.vel.xy * min(t, 70) * lead, 0);
 		}
 		vector3 d = level.Vec3Diff(shot.pos, aim);
 		double dx = d.xy.Length(), dz = d.z;

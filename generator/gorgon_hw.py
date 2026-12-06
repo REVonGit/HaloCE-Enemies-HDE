@@ -22,18 +22,41 @@ UNIT = dict(mod='covenant/vehicle/gorgon_01', model='gorgon_01', skin='gorgon_01
                    ('death', 'death_02', False), ('death2', 'death_01', False)])
 SIZE = (1088, 512)                                  # (the mod's map is 2176 x 1024)
 def paint(raw, out, meshes):
-    from PIL import Image
+    """skins/gorgon.png and its bright map, gorgon_bright.png. On a par with the Locust (the user's "give the gordon a
+    make over that brings it on par with the locust"): the plates and the shell in the Locust's own purple at the
+    Locust's own depth (the mod's map is twice as light on its plates and half as light on its shell, and came out
+    chalk-pink legs under a flat dark shell), both with the Elites' shine; the shell's inlaid lines and its nose's
+    grille lit in the Locust's lights' blue; and the needles the game's glowing pink-white crystal, drawn bright"""
+    from PIL import Image, ImageFilter
     df = np.asarray(Image.open(os.path.join(raw, 'gorgon_01_df.png')).convert('RGB').resize(SIZE, Image.LANCZOS), float)
     xf = np.asarray(Image.open(os.path.join(raw, 'gorgon_01_xf.png')).convert('L').resize(SIZE, Image.LANCZOS), float)[..., None] / 255.0
     lum = df.mean(2, keepdims=True) / 255.0
-    sat = np.clip((df.max(2, keepdims=True) - df.min(2, keepdims=True)) / 60.0, 0, 1)             # the needles: the map's only colour
+    sat = np.clip((df.max(2, keepdims=True) - df.min(2, keepdims=True) - 40) / 40.0, 0, 1)        # the needles: the map's only colour
     shell = np.zeros(df.shape[:2] + (1,)); shell[:, SIZE[0] * 47 // 100:] = 1                     # the map's right half: the shell's pieces
+    sat *= shell; shell *= 1 - sat
+    # the map's light, brought to the Locust's: its plates' middle grey is 0.44 (the Gorgon's 0.84), and the shell's
+    # dark greys lifted to the same (a gamma: its middle 0.24 -> 0.42), its panel lines kept
+    PLATE = 0.44 / 0.84
+    lit = np.where(shell > 0.5, lum ** 0.62, lum * (PLATE * (1 - xf) + xf))
+    grey = np.repeat(lit, 3, axis=2) * 255.0
+    xs = xf * (1 - shell)                                                                         # (the shell is plate too: purple, shining)
     name, colour, cubes, gain = L.RANKS[0]
-    rgb = L.plate_skins(df, xf, meshes, 'gorgon', [('gorgon', colour, cubes, gain)])['gorgon'] * 255.0
-    deep = np.array(colour, float) * 0.62 * np.clip(0.18 + 2.6 * lum, 0, 1.5)
-    rgb = rgb * (1 - shell) + deep * shell
-    rgb = rgb * (1 - sat) + np.clip(df * 1.25, 0, 255) * sat
+    rgb = L.plate_skins(grey, xs, meshes, 'gorgon', [('gorgon', colour, cubes, gain)])['gorgon'] * 255.0
+    # the shell's lights: the thin bright lines inlaid in it and the grille at its nose (what stands out of its own
+    # blurred self), in the blue of the Locust's lights
+    soft = np.asarray(Image.fromarray((lum[..., 0] * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(5)), float)[..., None] / 255.0
+    line = np.clip((lum - soft - 0.15) / 0.10, 0, 1) * shell * np.clip((lum - 0.58) / 0.14, 0, 1)
+    line = np.asarray(Image.fromarray((line[..., 0] * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.7)), float)[..., None] / 255.0
+    line = np.clip(line * 1.6, 0, 1)
+    blue = np.array([70.0, 200, 255])
+    rgb = rgb * (1 - line) + blue * line
+    # the needles: crystal, pink at the root to white at the light
+    nl = np.clip(lum * 1.15, 0, 1) ** 1.6
+    crystal = np.array([214.0, 70, 205]) * (1 - nl) + np.array([255.0, 236, 255]) * nl
+    rgb = rgb * (1 - sat) + crystal * sat
     Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8)).save(os.path.join(out, 'gorgon.png'))
+    bright = np.clip(np.maximum(line, sat), 0, 1)
+    Image.fromarray((np.repeat(bright, 3, axis=2) * 255).astype(np.uint8)).save(os.path.join(out, 'gorgon_bright.png'))
 
 
 def build(): F.build('Gorgon', UNIT, RAW, PACK, paint)
@@ -52,7 +75,24 @@ Model HCE_Gorgon
 	FrameIndex HCEM A 0 0
 }
 '''
-GLDEFS = '// the Gorgon\'s skin: the pack\'s dissolve shader (a hardlight kill)\nmaterial texture "models/hce/Gorgon/skins/gorgon.png"\n{\n\tshader "shaders/hce_derez.fp"\n\tbrightmap "models/hce/brightmap_none.png"\n}\n'
+GLDEFS = '''// the Gorgon's skin: the pack's dissolve shader (a hardlight kill), its needles and its shell's lights drawn bright
+material texture "models/hce/Gorgon/skins/gorgon.png"
+{
+	shader "shaders/hce_derez.fp"
+	brightmap "models/hce/Gorgon/skins/gorgon_bright.png"
+}
+// its needles' glow on what is round it
+pointlight HCE_GorgonGlow
+{
+	color 0.85 0.3 0.8
+	size 56
+	offset 0 78 0
+}
+object HCE_Gorgon
+{
+	frame HCEM { light HCE_GorgonGlow }
+}
+'''
 # its sounds are Halo Wars' own (the events the mod's .vis names; decoded as the Scarab's were): its heavy needler and its death
 SNDINFO = '// the Gorgon (Halo Wars): its heavy needler, its death\nHCE/Gorgon/Needler "sounds/hce_gorgon/needler.ogg"\nHCE/Gorgon/Death "sounds/hce_gorgon/death.ogg"\n$limit HCE/Gorgon/Needler 6\n$rolloff HCE/Gorgon/Needler 300 2400\n$rolloff HCE/Gorgon/Death 300 2400\n'
 # Its voice: REV's lines for it ("Raw Assets/Gorgon": Alert, Barrage, Death, Pain, Targeting, numbered .wav), as the

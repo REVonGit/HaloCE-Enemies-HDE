@@ -1,0 +1,5 @@
+// the fuel rod gun's charge-up in an enemy's hands (enemies_base.zsc HCE_FuelRodCharge): HaloDoom Evolved's own two
+// recordings of it, which its own SNDINFO does not name
+HCE/FuelRod/Charge1 "Sounds/FuelRod/FR_Burst_Charge1.ogg"
+HCE/FuelRod/Charge2 "Sounds/FuelRod/FR_Burst_Charge2.ogg"
+$random HCE/FuelRod/Charge { HCE/FuelRod/Charge1 HCE/FuelRod/Charge2 }

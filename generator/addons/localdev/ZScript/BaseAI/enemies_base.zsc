@@ -4653,11 +4653,14 @@ class HaloDoom_EnemyBase : Actor abstract
 	int hce_gunTics, hce_gunPull, hce_gunPullGap, hce_gunBurst, hce_gunRecover;
 	int hce_gunShotAt;                    // the tic its last round left
 	Name hce_limFor, hce_limProj;
+	// a gun of its own make (a Scarab's cannon), that fires by its own clock and is no hand weapon's copy
+	virtual bool HCE_OwnGun() { return false; }
 	void HCE_GunLimits()
 	{
 		if(hce_limFor == hce_dropWeapon && hce_limProj == hce_projectile) return;
 		hce_limFor = hce_dropWeapon; hce_limProj = hce_projectile;
 		hce_gunTics = 0; hce_gunPull = 1; hce_gunPullGap = 0; hce_gunBurst = 0; hce_gunRecover = 0;
+		if(HCE_OwnGun()) return;
 		// (Halo 2's beam rifle, a beam and not rounds: a "round" is a tic of it. The player's holds 59 tics before it
 		// overheats: the aim-up and that much beam, then the gun's 23 tics of winding down)
 		if(hce_projectile == 'HCE_H2BeamShot') { hce_gunTics = 1; hce_gunBurst = HCE_BEAM_AIM + 59; hce_gunRecover = 23; return; }

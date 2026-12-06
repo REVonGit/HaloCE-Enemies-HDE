@@ -4,3 +4,8 @@ generator/scarab_hw.py H3_SOUNDS tells which the pack uses (the cores, the shiel
 
 The Scarab's damage figures in hce_scarab.zsc are read from halo3/maps/040_voi.map's damage tags
 (objects/giants/scarab/damage_effects/...; generator/lib/h3_map.py finds a tag by name).
+
+fx/: Halo 3's particle textures (Bungie) that the Scarab's cannon and death are drawn with in 040_voi.map, as they
+came (grey; the game tints them): read from halo3/maps/shared.map by generator/lib/h3_bitm.py. generator/scarab_fx.py
+cuts and colours them into the pack's graphics/HCESC*. The beam's own strip (fx\contrails\_bitmaps\scarab_beam) and
+its gradients lie in campaign.map and are not here.

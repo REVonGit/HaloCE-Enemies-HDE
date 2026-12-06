@@ -127,6 +127,15 @@ class HCE_ScarabBase : HaloDoom_EnemyBase abstract
 	vector3 hce_scAt;
 	HCE_EnemyLaser hce_scBeam[3];
 	vector3 HCE_ScarabMuzzle() { return Vec3Angle(hce_gunOffset.x, angle, height * 0.5 + hce_gunOffset.z); }
+	// one of Halo 3's own particle textures (graphics/HCESC*, generator/scarab_fx.py), drawn at a place in the map
+	static void HCE_ScFx(Actor o, String tex, vector3 at, double size, int life, double alpha = 1.0, double grow = 0, vector3 v = (0, 0, 0), double rollvel = 0, int style = STYLE_Add)
+	{
+		TextureID t = TexMan.CheckForTexture(tex, TexMan.Type_Any);
+		if(!o || !t.IsValid()) return;
+		vector3 d = level.Vec3Diff(o.pos, at);
+		o.A_SpawnParticleEx("FFFFFF", t, style, SPF_FULLBRIGHT | SPF_ROLL, life, size, 0, d.x, d.y, d.z, v.x, v.y, v.z, 0, 0, 0, alpha, -1, grow, frandom(0, 360), rollvel);
+	}
+	override bool HCE_OwnGun() { return true; }        // (its cannon is no beam rifle: none of that gun's limits)
 	override void HCE_FireShot(bool special)
 	{
 		if(!target) return;
@@ -139,8 +148,12 @@ class HCE_ScarabBase : HaloDoom_EnemyBase abstract
 		if(n < SC_CHARGE)
 		{
 			double k = double(n) / SC_CHARGE;
-			A_SpawnParticle("60FF70", SPF_FULLBRIGHT, 2, 10 + 46 * k, 0, mz.x - pos.x, mz.y - pos.y, mz.z - pos.z, 0, 0, 0, 0, 0, 0, 0.9);
-			A_SpawnParticle("E8FFE8", SPF_FULLBRIGHT, 2, 4 + 20 * k, 0, mz.x - pos.x, mz.y - pos.y, mz.z - pos.z, 0, 0, 0, 0, 0, 0, 1.0);
+			// Halo 3's charge: its soft glow, lightning crawling over the muzzle, rings of plasma drawn in
+			HCE_ScFx(self, "HCESCGLO", mz, 40 + 110 * k, 2, 0.8);
+			if(n % 2 == 0) HCE_ScFx(self, String.Format("HCESCA%d", random(1, 4)), mz, 50 + 70 * k, 3, 0.9);
+			if(n % 3 == 0) HCE_ScFx(self, String.Format("HCESCB%d", random(1, 4)), level.Vec3Offset(mz, (frandom(-20, 20), frandom(-20, 20), frandom(-20, 20))), 40 + 30 * k, 3, 0.9);
+			if(n % 10 == 0) HCE_ScFx(self, "HCESCRNG", mz, 150 + 60 * k, 10, 0.7, -12, (0, 0, 0), frandom(-6, 6));
+			if(n == SC_CHARGE - 1) { HCE_ScFx(self, "HCESCFLA", mz, 260, 7, 1.0, 20); HCE_ScFx(self, "HCESCBST", mz, 180, 8, 0.9, 14); }
 			for(int i = 0; i < 2; i++)
 			{
 				vector3 o = (frandom(-1, 1), frandom(-1, 1), frandom(-1, 1)).Unit() * (30 + 30 * k);
@@ -178,7 +191,14 @@ class HCE_ScarabBase : HaloDoom_EnemyBase abstract
 			if(!hce_scBeam[i]) hce_scBeam[i] = HCE_EnemyLaser.Make(mz, cols[i], wide[i], 0.25, 1.02);
 			if(hce_scBeam[i]) hce_scBeam[i].Hold(mz, hit, 2);
 		}
-		A_SpawnParticle("90FF90", SPF_FULLBRIGHT, 2, 40, 0, mz.x - pos.x, mz.y - pos.y, mz.z - pos.z);
+		HCE_ScFx(self, "HCESCGLO", mz, 150, 2, 0.9);
+		// Halo 3's firing: sparks and plasma boiling at the muzzle, lightning running down the beam
+		HCE_ScFx(self, String.Format("HCESCS%d", random(1, 4)), mz, 110, 2, 0.9);
+		if(n % 2 == 0) HCE_ScFx(self, "HCESCNOI", mz, 90, 6, 0.7, 6, dir.Unit() * 6);
+		double bl = level.Vec3Diff(mz, hit).Length();
+		vector3 bu = dir.Unit();
+		for(int i = 0; i < 2; i++)
+			HCE_ScFx(self, String.Format("HCESCA%d", random(1, 4)), level.Vec3Offset(mz, bu * frandom(0.05, 0.95) * bl), 70, 3, 0.8);
 		if(n % SC_BURST_EVERY == 0)
 		{
 			let b = Spawn("HCE_ScarabBeamBurst", level.Vec3Offset(hit, -dir.Unit() * 6), ALLOW_REPLACE);
@@ -261,6 +281,10 @@ class HCE_ScarabBase : HaloDoom_EnemyBase abstract
 				vector3 at = Vec3Offset(frandom(-80, 80), frandom(-80, 80), frandom(20, 100));
 				let e = ec ? Spawn(ec, at, ALLOW_REPLACE) : null;
 				if(e) { e.target = self; e.scale *= 0.5; }
+				// Halo 3's destruction: a flash, sparks thrown out, fiery smoke rolling up off the hull
+				HCE_ScFx(self, "HCESCFLA", at, 180, 5, 1.0, 16);
+				HCE_ScFx(self, String.Format("HCESCS%d", random(1, 4)), at, 150, 7, 1.0, 12);
+				HCE_ScFx(self, "HCESCSMK", at, 120, 60, 0.6, 2.5, (frandom(-1, 1), frandom(-1, 1), 2.2), frandom(-2, 2), STYLE_Translucent);
 				if((t / 9) % 3 == 0) A_StartSound("HCE/Scarab/Break", CHAN_AUTO, CHANF_OVERLAP, 0.9, 0.4);
 				for(int i = 0; i < 10; i++)
 					A_SpawnParticle("A0D0FF", SPF_FULLBRIGHT, random(10, 20), random(4, 8), frandom(0, 360), at.x - pos.x, at.y - pos.y, at.z - pos.z, frandom(-4, 4), frandom(-4, 4), frandom(0, 6), 0, 0, -0.3);
@@ -282,6 +306,12 @@ class HCE_ScarabBase : HaloDoom_EnemyBase abstract
 		A_StartSound("HCE/Scarab/Destroyed", CHAN_6, 0, 1.0, 0.2);
 		A_Explode(SC_CORE, SC_CORE_REACH, XF_NOTMISSILE, true, 128, damagetype: 'Explosive');
 		A_QuakeEx(4, 4, 4, 50, 0, 2400, "", QF_SCALEDOWN);
+		vector3 core = pos + (0, 0, 60);
+		HCE_ScFx(self, "HCESCFLA", core, 500, 12, 1.0, 60);
+		HCE_ScFx(self, "HCESCRNG", core, 200, 20, 0.9, 45);
+		for(int i = 0; i < 4; i++) HCE_ScFx(self, String.Format("HCESCS%d", i + 1), core, 320, 12, 1.0, 30);
+		for(int i = 0; i < 10; i++)
+			HCE_ScFx(self, "HCESCSMK", level.Vec3Offset(core, (frandom(-110, 110), frandom(-110, 110), frandom(-30, 60))), 200, random(90, 140), 0.65, 2.0, (frandom(-1.5, 1.5), frandom(-1.5, 1.5), frandom(1.0, 2.6)), frandom(-1.5, 1.5), STYLE_Translucent);
 		for(int i = 0; i < 80; i++)
 		{
 			double a = i * 4.5, sp = frandom(8, 22);
@@ -336,8 +366,12 @@ class HCE_ScarabBeamBurst : Actor
 		{
 			A_Explode(30, 112, 0, false, 32, damagetype: 'Fire');      // (Halo 3's head_turret_beam: 30 to 45 a hit)
 			for(int i = 0; i < 14; i++)
-				A_SpawnParticle(i & 1 ? "60FF70" : "D0FFD0", SPF_FULLBRIGHT, random(12, 26), random(5, 12), frandom(0, 360), 0, 0, 4, frandom(1, 6), 0, frandom(1, 7), 0, 0, -0.3);
-			A_SpawnParticle("90FF90", SPF_FULLBRIGHT, 4, 70, 0, 0, 0, 8);
+				A_SpawnParticle(i & 1 ? "60FF70" : "D0FFD0", SPF_FULLBRIGHT, random(12, 26), random(2, 5), frandom(0, 360), 0, 0, 4, frandom(1, 6), 0, frandom(1, 7), 0, 0, -0.3);
+			HCE_ScarabBase.HCE_ScFx(self, "HCESCGLO", pos + (0, 0, 8), 160, 4, 0.8);
+			// Halo 3's strike: a burst of sparks, plasma thrown up, the fire's smoke after it
+			HCE_ScarabBase.HCE_ScFx(self, String.Format("HCESCS%d", random(1, 4)), pos + (0, 0, 14), 120, 5, 1.0, 10);
+			HCE_ScarabBase.HCE_ScFx(self, "HCESCNOI", pos + (0, 0, 30), 80, 12, 0.8, 5, (0, 0, 3));
+			HCE_ScarabBase.HCE_ScFx(self, "HCESCSMK", pos + (0, 0, 24), 90, 40, 0.5, 2.5, (frandom(-0.6, 0.6), frandom(-0.6, 0.6), 1.6), frandom(-2, 2), STYLE_Translucent);
 			if(random(0, 2) == 0) A_StartSound("HCE/Scarab/Impact", CHAN_BODY, CHANF_OVERLAP, 0.8, 0.5);
 		}
 		TNT1 A 4;

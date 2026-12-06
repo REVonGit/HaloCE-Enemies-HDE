@@ -21,12 +21,40 @@ UNIT = dict(mod='covenant/vehicle/gorgon_01', model='gorgon_01', skin='gorgon_01
             clips=[('idle', 'idle_01', True), ('walk', 'walk_01', True), ('run', 'jog_01', True), ('fire', 'attack_01', False),
                    ('death', 'death_02', False), ('death2', 'death_01', False)])
 SIZE = (1088, 512)                                  # (the mod's map is 2176 x 1024)
+def raster(meshes, vals, size):
+    """(H, W, k) of a per-vertex value (N, k) over the skin (as texmath.raster_normals lays normals; gaps from the
+    nearest covered texel)"""
+    from scipy import ndimage
+    W_, H_ = size; m = meshes[0]
+    out = np.zeros((H_, W_, vals.shape[1]), np.float32); hit = np.zeros((H_, W_), bool)
+    uv = m['uv'] % 1.0 * np.array([W_ - 1, H_ - 1])
+    for t in m['tris']:
+        p = uv[t]; v = vals[t]
+        x0, y0 = np.floor(p.min(0)).astype(int); x1, y1 = np.ceil(p.max(0)).astype(int)
+        if x1 - x0 > W_ * 0.6 or y1 - y0 > H_ * 0.6: continue
+        xs, ys = np.meshgrid(np.arange(x0, x1 + 1), np.arange(y0, y1 + 1))
+        v0, v1 = p[1] - p[0], p[2] - p[0]; den = v0[0] * v1[1] - v1[0] * v0[1]
+        if abs(den) < 1e-9: continue
+        dx, dy = xs - p[0][0], ys - p[0][1]
+        b1 = (dx * v1[1] - v1[0] * dy) / den; b2 = (v0[0] * dy - dx * v0[1]) / den; b0 = 1 - b1 - b2
+        ins = (b0 >= -0.02) & (b1 >= -0.02) & (b2 >= -0.02); xi, yi = xs[ins] % W_, ys[ins] % H_
+        out[yi, xi] = b0[ins, None] * v[0] + b1[ins, None] * v[1] + b2[ins, None] * v[2]; hit[yi, xi] = True
+    _, (iy, ix) = ndimage.distance_transform_edt(~hit, return_indices=True)
+    return out[iy, ix]
+
+
+# its colours: the original Gorgon's (the user's picture of Ensemble's model: "make the color scheme similar to the OG
+# gorgon"): weathered lavender armour, cobalt blue on its thighs and in a stripe down the top of its shell, a near
+# black frame, warm lights, and needles of pale ice
+LAVENDER = (182, 132, 214)
+COBALT = (44, 78, 226)
+WARM = (255, 222, 150)
+ICE = ((120, 200, 255), (244, 252, 255))
 def paint(raw, out, meshes):
-    """skins/gorgon.png and its bright map, gorgon_bright.png. On a par with the Locust (the user's "give the gordon a
-    make over that brings it on par with the locust"): the plates and the shell in the Locust's own purple at the
-    Locust's own depth (the mod's map is twice as light on its plates and half as light on its shell, and came out
-    chalk-pink legs under a flat dark shell), both with the Elites' shine; the shell's inlaid lines and its nose's
-    grille lit in the Locust's lights' blue; and the needles the game's glowing pink-white crystal, drawn bright"""
+    """skins/gorgon.png and its bright map, gorgon_bright.png: the mod's grey colour map painted in the original
+    Gorgon's colours, at the Locust's depth of shade and with the Elites' shine on its armour (the mod's map is twice
+    as light on its plates as the Locust's and half as light on its shell). The blue goes where the model says: the
+    plates carried by its two upper leg bones, and the shell's top within a few units of its middle line."""
     from PIL import Image, ImageFilter
     df = np.asarray(Image.open(os.path.join(raw, 'gorgon_01_df.png')).convert('RGB').resize(SIZE, Image.LANCZOS), float)
     xf = np.asarray(Image.open(os.path.join(raw, 'gorgon_01_xf.png')).convert('L').resize(SIZE, Image.LANCZOS), float)[..., None] / 255.0
@@ -34,25 +62,31 @@ def paint(raw, out, meshes):
     sat = np.clip((df.max(2, keepdims=True) - df.min(2, keepdims=True) - 40) / 40.0, 0, 1)        # the needles: the map's only colour
     shell = np.zeros(df.shape[:2] + (1,)); shell[:, SIZE[0] * 47 // 100:] = 1                     # the map's right half: the shell's pieces
     sat *= shell; shell *= 1 - sat
-    # the map's light, brought to the Locust's: its plates' middle grey is 0.44 (the Gorgon's 0.84), and the shell's
-    # dark greys lifted to the same (a gamma: its middle 0.24 -> 0.42), its panel lines kept
     PLATE = 0.44 / 0.84
     lit = np.where(shell > 0.5, lum ** 0.62, lum * (PLATE * (1 - xf) + xf))
     grey = np.repeat(lit, 3, axis=2) * 255.0
-    xs = xf * (1 - shell)                                                                         # (the shell is plate too: purple, shining)
-    name, colour, cubes, gain = L.RANKS[0]
-    rgb = L.plate_skins(grey, xs, meshes, 'gorgon', [('gorgon', colour, cubes, gain)])['gorgon'] * 255.0
-    # the shell's lights: the thin bright lines inlaid in it and the grille at its nose (what stands out of its own
-    # blurred self), in the blue of the Locust's lights
+    xs = xf * (1 - shell)                                                                         # (the shell is plate too)
+    cubes, gain = L.RANKS[0][2], L.RANKS[0][3]
+    sk = L.plate_skins(grey, xs, meshes, 'gorgon', [('lav', LAVENDER, cubes, gain), ('blue', COBALT, cubes, gain * 1.15)])
+    # where the blue goes (the model's own axes: x down, y across)
+    from iqm import read_iqm
+    m = meshes[0]; names = [j[0] for j in read_iqm(os.path.join(out, '..', 'Gorgon.iqm'))[0]]
+    thigh = np.isin(m['bidx'][:, 0], [i for i, n in enumerate(names) if 'upperleg' in n]).astype(np.float32)[:, None]
+    v = raster(meshes, np.concatenate([thigh, np.abs(m['pos'][:, 1:2]), m['nrm'][:, 0:1]], axis=1).astype(np.float32), SIZE)
+    blue = np.clip(v[..., 0:1] * 2 - 0.5, 0, 1) * (1 - shell) + shell * (v[..., 1:2] < 4.5) * (v[..., 2:3] < -0.55)
+    blue = np.asarray(Image.fromarray((np.clip(blue[..., 0], 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.2)), float)[..., None] / 255.0
+    rgb = (sk['lav'] * (1 - blue) + sk['blue'] * blue) * 255.0
+    rgb = rgb * (1 - 0.45 * xs)                                                                   # (its frame near black)
+    # its lights: the thin bright lines inlaid in the shell and the grille at its nose (what stands out of its own
+    # blurred self), warm
     soft = np.asarray(Image.fromarray((lum[..., 0] * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(5)), float)[..., None] / 255.0
     line = np.clip((lum - soft - 0.15) / 0.10, 0, 1) * shell * np.clip((lum - 0.58) / 0.14, 0, 1)
     line = np.asarray(Image.fromarray((line[..., 0] * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.7)), float)[..., None] / 255.0
     line = np.clip(line * 1.6, 0, 1)
-    blue = np.array([70.0, 200, 255])
-    rgb = rgb * (1 - line) + blue * line
-    # the needles: crystal, pink at the root to white at the light
+    rgb = rgb * (1 - line) + np.array(WARM, float) * line
+    # the needles: ice, blue at the root to white at the light
     nl = np.clip(lum * 1.15, 0, 1) ** 1.6
-    crystal = np.array([214.0, 70, 205]) * (1 - nl) + np.array([255.0, 236, 255]) * nl
+    crystal = np.array(ICE[0], float) * (1 - nl) + np.array(ICE[1], float) * nl
     rgb = rgb * (1 - sat) + crystal * sat
     Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8)).save(os.path.join(out, 'gorgon.png'))
     bright = np.clip(np.maximum(line, sat), 0, 1)
@@ -84,7 +118,7 @@ material texture "models/hce/Gorgon/skins/gorgon.png"
 // its needles' glow on what is round it
 pointlight HCE_GorgonGlow
 {
-	color 0.85 0.3 0.8
+	color 0.55 0.8 1.0
 	size 56
 	offset 0 78 0
 }

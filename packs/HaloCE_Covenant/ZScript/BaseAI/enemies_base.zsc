@@ -1479,6 +1479,7 @@ class HaloDoom_EnemyBase : Actor abstract
 		let e = HaloDoom_EnemyBase(o);
 		int b;
 		if(e && HCE_WeaponKindOf(e.hce_dropWeapon, b) == HCE_WK_HEAVY) w *= 0.7;
+		if(HCE_ExplosiveWeapon() && HCE_Rides(o)) w *= 0.5;      // (an explosive gun: a vehicle first)
 		let sh = e ? ShieldProcessor(e.FindInventory("ShieldProcessor", true)) : null;
 		if(o.bISMONSTER && o.health < o.SpawnHealth() * 0.35 && (!sh || sh.shields <= 0)) w *= 0.8;
 		if(bFRIENDLY && hce_team == HCE_TEAM_HUMAN && o.bISMONSTER && o.target && o.target.player)
@@ -1583,6 +1584,7 @@ class HaloDoom_EnemyBase : Actor abstract
 		if(HCE_IdleReload()) return;
 		if(hce_scavOff == 0) hce_scavOff = random(1, 35);
 		if((level.maptime + hce_scavOff) % 35 == 0) { HCE_ScavengeScan(); if(hce_scavItem) { SetStateLabel("See"); return; } }
+		if((level.maptime + hce_scavOff) % 20 == 3) { HCE_BodyScan(); if(level.maptime < hce_invUntil) return; }   // (a body found: off to look)
 		if(++hce_scanTimer < 8) return;
 		hce_scanTimer = 0;
 		HCE_ScanTargets();
@@ -1677,6 +1679,7 @@ class HaloDoom_EnemyBase : Actor abstract
 		{
 			hce_cvState = 0; hce_srPhase = 0; hce_pcMoving = false; hce_lgTics = 0;
 			if(HCE_CorpseShootTick()) return;
+			if((level.maptime + hce_scavOff) % 20 == 3) HCE_BodyScan();
 			if(HCE_InvestigateTick()) return;
 			if(HCE_ReturnTick()) return;
 			if(hce_kamiNades.Size() > 0) HCE_KamikazeBoom(false);   // lost the target mid-run: the grenades go off where it stands
@@ -1917,7 +1920,10 @@ class HaloDoom_EnemyBase : Actor abstract
 
 		double toT = AngleTo(target);
 		double reach = HCE_ShortReach();      // (a short-ranged gun: in to where it reaches)
-		if(d > hce_rangeMax || (reach > 0 && d > reach * 0.85)) { moveA = HCE_NavSteer(target.pos) ? hce_navAng : toT; spd = hce_runSpeed; }   // (round what's between, the map's graph)
+		// (a target in a vehicle gone slow or still, within 640: an Elite or a Brute runs in to board it, HDE-Maps
+		// throwing its driver out once it reaches his seat: the user's "Enemies never board your vehicle")
+		bool board = HCE_Boards() && d < 640 && HCE_TargetRides() && target.vel.xy.Length() < 5;
+		if(board || d > hce_rangeMax || (reach > 0 && d > reach * 0.85)) { moveA = HCE_NavSteer(target.pos) ? hce_navAng : toT; spd = hce_runSpeed; }   // (round what's between, the map's graph)
 		else if((d < hce_rangeMin * 0.5 && hce_rangeMin > 0) || d < HCE_MinRange())
 		{
 			// too close: give ground diagonally, only where there is room behind
@@ -2787,6 +2793,32 @@ class HaloDoom_EnemyBase : Actor abstract
 		if(level.maptime >= hce_invUntil) HCE_Say('Investigate', 0.6, 35 * 6);
 		hce_invPos = at; hce_invUntil = level.maptime + 35 * 15; hce_invLook = 0;
 		if(InStateSequence(CurState, ResolveState("Spawn"))) SetStateLabel("See");
+	}
+
+	// A body found (the user's "Bodies go unnoticed"): an idle Covenant unit that sees, ahead of it within 900, an
+	// ally's body nobody has found yet calls it (ManDown) and goes over warily to look (HCE_Investigate), and so do
+	// the idle ones within 600 of it. Each body is found once (hce_bodyFound). Every 20 tics.
+	int hce_bodyFound;
+	void HCE_BodyScan()
+	{
+		if(!HCE_Searches() || level.maptime < hce_invUntil) return;
+		let it = BlockThingsIterator.Create(self, 900);
+		while(it.Next())
+		{
+			let e = HaloDoom_EnemyBase(it.thing);
+			if(!e || e == self || e.health > 0 || e.hce_bodyFound || e.hce_team != hce_team || e.bFRIENDLY) continue;
+			if(Distance3D(e) > 900 || abs(DeltaAngle(angle, AngleTo(e))) > 70 || !CheckSight(e, SF_IGNOREVISIBILITY)) continue;
+			e.hce_bodyFound = level.maptime;
+			HCE_Say('ManDown', 1.0, 35 * 4);
+			HCE_Investigate(e.pos, e);
+			let near = BlockThingsIterator.Create(self, 600);
+			while(near.Next())
+			{
+				let o = HaloDoom_EnemyBase(near.thing);
+				if(o && o != self && o.health > 0 && !o.target && o.hce_team == hce_team && !o.bFRIENDLY && Distance3D(o) < 600) o.HCE_Investigate(e.pos, e);
+			}
+			return;
+		}
 	}
 
 	// Carries out HCE_Investigate: a Marine only turns toward the spot (returns false); a Covenant unit walks to within
@@ -4770,7 +4802,7 @@ class HaloDoom_EnemyBase : Actor abstract
 		if(HCE_AmmoCheck()) return;
 		{ int w = HCE_GunNotReady(); if(w > 0) { hce_sepTics = w; return; } }      // (the gun's own recovery after its last burst)
 		// (a plasma pistol's overcharge is for a shield: the user's "Overcharge only against shields". Shields down, plain)
-		if(hce_specialFire > 0 && hce_patChargeTics > 0 && HCE_SpecialNow() && frandom(0, 1) < hce_specialChance * HCE_D(HCE_D_OVERCHARGE)
+		if(hce_specialFire > 0 && hce_patChargeTics > 0 && HCE_SpecialNow() && frandom(0, 1) < hce_specialChance * HCE_D(HCE_D_OVERCHARGE) * (HCE_TargetRides() ? 3 : 1)
 			&& !(bHCE_Lobbed && !HCE_LobPossible((class<Actor>)(hce_projectile), height * 0.5 + hce_gunOffset.z, 26)))
 		{
 			hce_chargeTics = hce_patChargeTics;
@@ -4847,6 +4879,25 @@ class HaloDoom_EnemyBase : Actor abstract
 	}
 	double HCE_Reach() { double r = HCE_ShortReach(); return r > 0 ? min(hce_maxRange, r) : hce_maxRange; }
 
+	// Anti-vehicle tactics (the user's "No anti-vehicle tactics"): a target riding a vehicle (HDE-Maps' HDEMP_Riding,
+	// looked up by name: none without HDE-Maps) gets a plasma pistol's overcharge (its EMP stops the vehicle) three
+	// times as often, grenades twice as often (a plasma grenade stuck to it), and the explosive weapons' fire before
+	// any target on foot, aimed at it, not at its feet.
+	static bool HCE_Rides(Actor o)
+	{
+		if(!o) return false;
+		class<Inventory> rc = "HDEMP_Riding";
+		return rc && o.FindInventory(rc);
+	}
+	bool HCE_TargetRides() { return HCE_Rides(target); }
+	// an Elite or a Brute on foot: one that boards a vehicle (HDE-Maps' HDEMP_MarineRides.Jackers throws its driver out)
+	bool HCE_Boards()
+	{
+		if(health <= 0 || bFRIENDLY || hce_ride || bHCE_Flying || hce_team != HCE_TEAM_COVENANT) return false;
+		String c = GetClassName();
+		return hce_type == 0 || c.IndexOf("Brute") >= 0;
+	}
+
 	// a plasma pistol's overcharge waits for a shield to strip (other guns' specials, a Plasma Caster's or a particle
 	// beam's, are rolled as before)
 	bool HCE_SpecialNow()
@@ -4854,7 +4905,7 @@ class HaloDoom_EnemyBase : Actor abstract
 		String p = String.Format("%s", hce_projectile);
 		String sp = String.Format("%s", hce_specialProj);
 		bool pistol = p.IndexOf("PlasmaPistol") >= 0 && (sp == "None" || sp == "" || sp.IndexOf("ChargedPlasma") >= 0);
-		return !pistol || HCE_TargetShielded();
+		return !pistol || HCE_TargetShielded() || HCE_TargetRides();
 	}
 
 	// its target's energy shield is up: HDE's player shields (through the pickup resolver), an enemy's ShieldProcessor
@@ -5611,6 +5662,14 @@ class HaloDoom_EnemyBase : Actor abstract
 		A_StartSound(snd, CHAN_AUTO, CHANF_OVERLAP, v, 0.2);
 		let dbg = CVar.FindCVar("hdemp_botdebug"); if(dbg && dbg.GetInt() >= 2) Console.Printf("HCEFAR %d %s %s vol %.2f", level.maptime, GetClassName(), snd, v);      // (HDE-Maps' own switch for its far layers' log)
 	}
+	// one far layer by name (hdemp/far/<far>), for a gun that is not its hand's (the Locust's and the Gorgon's side guns)
+	void HCE_FarSound(String far)
+	{
+		if(far == "" || !HCE_MPLoaded()) return;
+		let cam = players[consoleplayer].camera; if(!cam) return;
+		double v = clamp((cam.Distance3D(self) - 700) / 1500.0, 0, 1);
+		if(v > 0.01) A_StartSound("hdemp/far/" .. far, CHAN_AUTO, CHANF_OVERLAP, v, 0.2);
+	}
 	void HCE_PlayFireSound(bool special)
 	{
 		HCE_FarLayer(special);
@@ -5859,9 +5918,10 @@ class HaloDoom_EnemyBase : Actor abstract
 		// where this unit's friends have been dying (a danger zone) gets them twice as often.
 		let tr = HCE_MissileTracker.Get();
 		bool zone = !bFRIENDLY && tr && tr.DangerAt(target.pos.xy, hce_team);
-		hce_grenadeTics = int(35 * frandom(6, 10) * HCE_GrenadeScale() * HCE_D(HCE_D_GRENADE_TIMER) * (zone ? 0.5 : 1.0));
+		bool veh = HCE_TargetRides();       // (a vehicle: grenades twice as often)
+		hce_grenadeTics = int(35 * frandom(6, 10) * HCE_GrenadeScale() * HCE_D(HCE_D_GRENADE_TIMER) * (zone || veh ? 0.5 : 1.0));
 		if(dist < max(hce_grenadeMin, HCE_GrenadeSafeDist()) || dist > hce_grenadeMax) return false;
-		if(frandom(0, 1) > hce_grenadeChance * 0.45 * HCE_D(HCE_D_GRENADE_CHANCE) * (zone ? 2.0 : 1.0)) return false;
+		if(frandom(0, 1) > hce_grenadeChance * 0.45 * HCE_D(HCE_D_GRENADE_CHANCE) * (zone ? 2.0 : 1.0) * (veh ? 2.0 : 1.0)) return false;
 		if(!HCE_GrenadeArcClear()) { hce_grenadeTics = 35; return false; }   // low ceiling or a wall in the way: look again in a second
 		if(!HCE_GrenadeSafeAt(target.pos + target.vel * 20)) { hce_grenadeTics = 35; return false; }   // would land on us or a friend
 		hce_grenades--;
@@ -5962,7 +6022,7 @@ class HaloDoom_EnemyBase : Actor abstract
 		// one side or the other, and its blast and its cloud do the work; and it leads him by half. The user's "enemy
 		// npcs with fuel rods should not try to go for direct hits, instead they should try and let spash damage and
 		// the smoke do the work")
-		String sc = shot.GetClassName(); sc = sc.MakeLower(); bool splash = !HCE_TrueAim() && (sc.IndexOf("fuelrod") >= 0 || sc.IndexOf("rocket") >= 0);
+		String sc = shot.GetClassName(); sc = sc.MakeLower(); bool splash = !HCE_TrueAim() && !HCE_TargetRides() && (sc.IndexOf("fuelrod") >= 0 || sc.IndexOf("rocket") >= 0);
 		vector3 base = target.pos + (0, 0, target.height * 0.45); double lead = 1.0;
 		if(splash)
 		{
@@ -8726,9 +8786,8 @@ class HaloDoom_EnemyBase : Actor abstract
 		if(seat == "-") seat = hce_rideBench;
 		Name f = HCE_RideBody();
 		if(f == 'Marine') return seat == "p-riderlf" || seat == "p-riderlm" || seat == "p-riderrf" || seat == "p-riderrm";
-		// (the Digsite add-on's two Elite bodies have a vehicle's seats but not the Spirit's bay: their models carry no
-		// 'cd-passenger' clips, and asking for one filled the console with "Could not find animation cd-passenger idle")
-		if(self is "HCE_EliteRifleBase" || self is "HCE_EliteZealotBase") return false;
+		// (the Digsite add-on's two Elite bodies have the Spirit's bay too now: Halo CE's Elite's 'cd-passenger' clips
+		// copied into their models, generator/dig_elite_seats.py)
 		return f != 'None' && seat == "";
 	}
 	double HCE_RideTurn() { return HCE_RideBody() == 'Hunter' ? 90 : 0; }

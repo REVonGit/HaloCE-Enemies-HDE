@@ -1,0 +1,56 @@
+// generator/sideguns.py: the Locust's and the Gorgon's side guns (HCE_SideGun<Gun>), cut from the pack's own models
+
+Model HCE_SideGunNeedler
+{
+	Path "models/hce/SideGuns"
+	Model 0 "needler.iqm"
+	Path "models/hce/weapons"
+	SurfaceSkin 0 0 "w_needler_glow.png"
+	SurfaceSkin 0 1 "w_needler_1.png"
+	Scale 80 80 80
+	UseActorPitch
+	BaseFrame
+	FrameIndex HCEG A 0 0
+}
+
+Model HCE_SideGunCaster
+{
+	Path "models/hce/SideGuns"
+	Model 0 "caster.iqm"
+	Path "models/hce/weapons"
+	SurfaceSkin 0 0 "w_plasma_caster_0.png"
+	Scale 80 80 80
+	UseActorPitch
+	BaseFrame
+	FrameIndex HCEG A 0 0
+}
+
+Model HCE_SideGunSpiker
+{
+	Path "models/hce/SideGuns"
+	Model 0 "spiker.iqm"
+	Path "models/hce_dig/weapons"
+	SurfaceSkin 0 0 "w_spiker_body.png"
+	SurfaceSkin 0 1 "w_spiker_heat.png"
+	SurfaceSkin 0 2 "w_spiker_clip.png"
+	Scale 80 80 80
+	UseActorPitch
+	BaseFrame
+	FrameIndex HCEG A 0 0
+}
+
+Model HCE_SideGunCarbine
+{
+	Path "models/hce/SideGuns"
+	Model 0 "carbine.iqm"
+	Path "models/hce_dig/weapons"
+	SurfaceSkin 0 0 "w_cmt_carbine_gray.png"
+	SurfaceSkin 0 1 "w_cmt_carbine_lights.png"
+	SurfaceSkin 0 2 "w_cmt_carbine_icon.png"
+	SurfaceSkin 0 3 "w_cmt_carbine_meter.png"
+	SurfaceSkin 0 4 "w_cmt_carbine_purple.png"
+	Scale 80 80 80
+	UseActorPitch
+	BaseFrame
+	FrameIndex HCEG A 0 0
+}

@@ -67,6 +67,7 @@ class HCE_Gorgon : HCE_LocustBase
 	{
 		hce_sideShot = "HCE_Needle"; hce_sideShots = 10; hce_sideSwap = 5; hce_sideGap = 4; hce_sideSpread = 2; hce_sideRange = 1400;
 		hce_sideRest = 80; hce_sideSound = "HCE/Gorgon/Needler"; hce_sideFlash = "FF60E0"; hce_sideAt = (30, 14, 78);
+		hce_sideModel = 0; hce_sideFar = "needler";
 	}
 	override int HCE_MachineSize() { return 2; }
 	override int HCE_MachineWreckAfter() { return 83; }

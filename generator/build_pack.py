@@ -2493,7 +2493,7 @@ def build(cfg=None):
             gchance = gc['throw_grenade_chance']
             if gchance > 0: gtype = 2 if gc['grenade_type'] == 1 else 1
             gcount = max(v['items']['grenades_upper_bound'], 1 if gtype else 0)
-            overcharge = weapon == 'plasma pistol' and char.startswith('Jackal')   # only Jackals overcharge
+            overcharge = weapon == 'plasma pistol' and char.startswith(('Jackal', 'Grunt', 'Drone'))   # Jackals, Grunts and Drones overcharge (the user's list; only at a shielded target: HCE_SpecialNow)
             # drops: the gun (DROP_WEAPON) and the grenades it dies with (ov 'drops' False for none)
             dw = DROP_WEAPON.get(weapon or '') if ov.get('drops', True) else None
             if char == 'Hunter': dw = None if weapon == 'plasma caster' else dw     # the White Hunter's is its arm cannon

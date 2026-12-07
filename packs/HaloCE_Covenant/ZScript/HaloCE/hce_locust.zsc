@@ -147,13 +147,35 @@ class HCE_LocustBase : HaloDoom_EnemyBase abstract
 	int hce_sideShots, hce_sideGap, hce_sideRest, hce_sidePellets, hce_sideSwap;
 	double hce_sideSpread, hce_sideScale, hce_sideRange; bool hce_sideLob;
 	int hce_sideWait, hce_sideLeft, hce_sideTele; bool hce_sideSet;
+	// the guns themselves (the user's "side guns fire from points on the hull with no gun models"): HCE_SideGun, one a
+	// side, its model one of generator/sideguns.py's (hce_sideModel: 0 needler, 1 Plasma Caster, 2 Spiker, 3 carbine; -1
+	// none) hce_sideSize times its size in a hand, its muzzle at hce_sideAt; and its far layer (hdemp/far/hce_sideFar)
+	int hce_sideModel; double hce_sideSize; String hce_sideFar; Actor hce_sideGunL, hce_sideGunR;
 	virtual void HCE_SideGuns() {}
+	void HCE_SideGunModels()
+	{
+		if(hce_sideModel < 0) return;
+		for(int s = -1; s <= 1; s += 2)
+		{
+			let g = HCE_SideGun(s < 0 ? hce_sideGunR : hce_sideGunL);
+			if(!g)
+			{
+				static const Name GUN[] = { 'HCE_SideGunNeedler', 'HCE_SideGunCaster', 'HCE_SideGunSpiker', 'HCE_SideGunCarbine' };
+				g = HCE_SideGun(Spawn(GUN[clamp(hce_sideModel, 0, 3)], pos));
+				if(!g) continue;
+				g.master = self; g.side = s; g.A_SetScale(hce_sideSize);
+				if(s < 0) hce_sideGunR = g; else hce_sideGunL = g;
+			}
+		}
+	}
 	void HCE_SideTick()
 	{
 		if(!hce_sideSet)
 		{
 			hce_sideSet = true; hce_sideScale = 1; hce_sidePellets = 1; hce_sideShots = 2; hce_sideSwap = 1; hce_sideGap = 12; hce_sideAt = (14, 30, 50);
+			hce_sideModel = -1; hce_sideSize = 2.5;
 			HCE_SideGuns(); hce_sideWait = 50 + random(0, 60);
+			HCE_SideGunModels();
 		}
 		if(hce_sideShot == "") return;
 		if(health <= 0 || hce_ride || !target || target.health <= 0) { hce_sideLeft = 0; hce_sideTele = 0; return; }
@@ -195,6 +217,7 @@ class HCE_LocustBase : HaloDoom_EnemyBase abstract
 		}
 		A_SpawnParticle(hce_sideFlash, SPF_FULLBRIGHT, 3, 22, 0, from.x - pos.x, from.y - pos.y, from.z - pos.z);
 		A_StartSound(hce_sideSound, CHAN_AUTO, CHANF_OVERLAP, 0.7, 0.7);
+		HCE_FarSound(hce_sideFar);
 		hce_sideWait = --hce_sideLeft > 0 ? hce_sideGap : hce_sideRest + random(0, hce_sideRest / 2);
 	}
 	// the animation table: the IQM's clips (generator/locust_hw.py: idle, walk, fire, death) for the AI's kinds
@@ -272,6 +295,7 @@ class HCE_Locust : HCE_LocustBase
 	{
 		hce_sideShot = "HCE_PlasmaCasterClusterScaled"; hce_sideLob = true; hce_sideRange = 1400;
 		hce_sideRest = 230; hce_sideSound = "Halo/Weapons/PlasmaCaster/ChargedFire"; hce_sideFlash = "A060FF";
+		hce_sideModel = 1; hce_sideFar = "caster";
 	}
 }
 
@@ -302,6 +326,7 @@ class HCE_LocustMajor : HCE_Locust
 	{
 		hce_sideShot = "HCE_LocustShrapnel"; hce_sidePellets = 10; hce_sideSpread = 6; hce_sideRange = 640;
 		hce_sideRest = 90; hce_sideSound = "Halo/Weapons/Spiker/AltFire"; hce_sideFlash = "FF9040";
+		hce_sideModel = 2; hce_sideFar = "spiker";
 	}
 }
 // The Ultra (white): the fuel rod cannon in its head (a rod at a time, as slowly as the fuel rod gun cycles), and a
@@ -328,6 +353,7 @@ class HCE_LocustUltra : HCE_Locust
 	{
 		hce_sideShot = "HCE_CarbineRound"; hce_sideShots = 20; hce_sideGap = 2; hce_sideSpread = 1.5; hce_sideRange = 2400;
 		hce_sideRest = 70; hce_sideSound = "Halo/Weapons/Carbine/Fire"; hce_sideFlash = "80FF60";
+		hce_sideModel = 3; hce_sideFar = "carbine";
 	}
 }
 
@@ -383,3 +409,30 @@ class HCE_LocustShrapnel : HaloSpiker_Shrapnel
 class HCE_BossArachnotronLocust : HCE_Locust {}
 class HCE_BossArachnotronLocustMajor : HCE_LocustMajor {}
 class HCE_BossArachnotronLocustUltra : HCE_LocustUltra {}
+
+// One of a Locust's or a Gorgon's side guns, drawn (generator/sideguns.py: modeldef.sideguns, a model a gun): held
+// where its master's side muzzle is (hce_sideAt, this side's), its barrel back from there, turned with its master and
+// pitched at its target; gone with it, or once it has died
+class HCE_SideGun : Actor
+{
+	int side;
+	Default { +NOINTERACTION +NOBLOCKMAP +NOGRAVITY +DONTSPLASH +NOTONAUTOMAP; RenderStyle "Normal"; }
+	override void Tick()
+	{
+		let m = HCE_LocustBase(master);
+		if(!m || m.health <= 0) { Destroy(); return; }
+		double len = 14 * scale.x;      // (half its barrel at this size: a hand gun's some 28 long)
+		vector3 at = m.hce_sideAt;
+		SetOrigin(level.Vec3Offset(m.pos, (RotateVector((at.x - len, side * at.y), m.angle), at.z)), true);
+		angle = m.angle;
+		double p = 0;
+		if(m.target) { vector3 d = level.Vec3Diff(pos, m.target.pos + (0, 0, m.target.height * 0.5)); p = clamp(-atan2(d.z, d.xy.Length()), -30, 30); }
+		pitch += clamp(DeltaAngle(pitch, p), -3, 3);
+		bInvisible = m.bInvisible;
+	}
+	States { Spawn: HCEG A -1; Stop; }
+}
+class HCE_SideGunNeedler : HCE_SideGun {}
+class HCE_SideGunCaster : HCE_SideGun {}
+class HCE_SideGunSpiker : HCE_SideGun {}
+class HCE_SideGunCarbine : HCE_SideGun {}

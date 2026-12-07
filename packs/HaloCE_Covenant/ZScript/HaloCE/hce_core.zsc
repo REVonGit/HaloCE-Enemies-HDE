@@ -594,6 +594,7 @@ class HCE_RadarBlip : Actor
 //                         seat of its own and is to be let go at once
 //   GetString("end", "", fall)  on its own again; fall 1: let go in the air, airborne till it lands
 //   GetString("gun", "", show)  its gun in its hand (1) or not (0): a driver's or gunner's seat has its hands
+//   GetString("boards")                  "1": an Elite or a Brute on foot, free to board a vehicle (HCE_Boards)
 //   GetString("dodge", heading, dive)  out of the way of a vehicle bearing down: runs off along heading, or dives
 //                         that way (dive 1, its dive animation); "1" if it went
 //   GetString("run", heading)   on its way to a vehicle's seat: runs on along heading; "1" if it went
@@ -653,6 +654,7 @@ class HCE_RideService : Service
 		if(request ~== "dodge") return e.HCE_DodgeVehicle(stringArg.ToDouble(), intArg != 0) ? "1" : "0";
 		// (on its way to a vehicle's seat: runs on along heading, as its own legs take it, not shoved there by HDE-Maps)
 		if(request ~== "run") { if(e.hce_animLock > 0 || !e.HCE_DodgeVehicle(stringArg.ToDouble(), false)) return "0"; e.hce_runFace = true; e.hce_nadeRunTics = min(e.hce_nadeRunTics, 6); return "1"; }
+		if(request ~== "boards") return e.hce_enabled && e.HCE_Boards() && e.hce_animLock <= 0 ? "1" : "0";      // (an Elite or a Brute on foot that would board a vehicle)
 		if(request ~== "squad") return e.hce_enabled && e.health > 0 && e.HCE_InSquad() && !e.hce_betrayed ? "1" : "0";
 		if(request ~== "fire")
 		{

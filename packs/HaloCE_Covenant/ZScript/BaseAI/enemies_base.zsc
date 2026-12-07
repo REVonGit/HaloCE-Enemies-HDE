@@ -1917,7 +1917,7 @@ class HaloDoom_EnemyBase : Actor abstract
 
 		double toT = AngleTo(target);
 		if(d > hce_rangeMax) { moveA = HCE_NavSteer(target.pos) ? hce_navAng : toT; spd = hce_runSpeed; }   // (round what's between, the map's graph)
-		else if(d < hce_rangeMin * 0.5 && hce_rangeMin > 0)
+		else if((d < hce_rangeMin * 0.5 && hce_rangeMin > 0) || d < HCE_MinRange())
 		{
 			// too close: give ground diagonally, only where there is room behind
 			moveA = toT + 180 + 45 * (hce_strafeDir != 0 ? hce_strafeDir : 1);
@@ -4823,9 +4823,22 @@ class HaloDoom_EnemyBase : Actor abstract
 	{
 		String p = String.Format("%s", hce_projectile);
 		p = p.MakeLower();
-		static const String key[] = { "rocket", "hydra", "grenade", "40mm", "stickydet", "fuelrod", "plasmacaster", "chargedplasma" };
+		static const String key[] = { "rocket", "hydra", "grenade", "40mm", "stickydet", "fuelrod", "plasmacaster", "chargedplasma", "mortar" };
 		for(int i = 0; i < key.Size(); i++) if(p.IndexOf(key[i]) >= 0) return true;
 		return false;
+	}
+
+	// Its least distance to fire an explosive weapon at (the user's "NPCs should have a minimum engagment distance when
+	// wielding explosive weapons. If an enemy gets too close, they won't fire"): its blast's reach and some, so a
+	// target that closes in is backed away from (or meleed) and not shot at its feet. 0 for any other gun.
+	double HCE_MinRange()
+	{
+		if(!HCE_ExplosiveWeapon()) return 0;
+		String p = String.Format("%s", hce_projectile);
+		p = p.MakeLower();
+		if(p.IndexOf("rocket") >= 0 || p.IndexOf("hydra") >= 0 || p.IndexOf("fuelrod") >= 0 || p.IndexOf("mortar") >= 0) return 320;
+		if(p.IndexOf("chargedplasma") >= 0) return 150;
+		return 256;                     // grenades, the 40mm, stickies, Plasma Casters
 	}
 
 	// a friend within r of a spot (a grenade's landing point)
@@ -4855,7 +4868,7 @@ class HaloDoom_EnemyBase : Actor abstract
 			vector3 dir = dv / len;
 			bool boom = HCE_ExplosiveWeapon();
 			double splash = boom ? 176 : 0;
-			if(boom && Distance3D(target) < 150) blocked = true;      // its own blast would take it too
+			if(boom && Distance3D(target) < HCE_MinRange()) blocked = true;      // its own blast would take it too
 			vector3 mid = from + dv * 0.5;
 			let it = BlockThingsIterator.CreateFromPos(mid.x, mid.y, mid.z - len * 0.5 - 96, len + 192, len * 0.5 + splash + 64, false);
 			while(!blocked && it.Next())
@@ -4880,6 +4893,7 @@ class HaloDoom_EnemyBase : Actor abstract
 				int sd = HCE_Clearance(ta + 90, 96) >= HCE_Clearance(ta - 90, 96) ? 1 : -1;
 				if(random(0, 3) == 0) sd = -sd;
 				hce_ffStepAng = ta + 90 * sd;
+				if(boom && Distance3D(target) < HCE_MinRange()) hce_ffStepAng = ta + 180 + 40 * sd;   // (too close: back off)
 				hce_ffStepTics = random(12, 24);
 			}
 		}

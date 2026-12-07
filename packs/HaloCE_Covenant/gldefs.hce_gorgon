@@ -1,5 +1,15 @@
-// the Gorgon's skin: the pack's dissolve shader (a hardlight kill), its needles and its shell's lights drawn bright
+// the Gorgon's skins: the pack's dissolve shader (a hardlight kill), its needles drawn bright
 material texture "models/hce/Gorgon/skins/gorgon.png"
+{
+	shader "shaders/hce_derez.fp"
+	brightmap "models/hce/Gorgon/skins/gorgon_bright.png"
+}
+material texture "models/hce/Gorgon/skins/gorgon_major.png"
+{
+	shader "shaders/hce_derez.fp"
+	brightmap "models/hce/Gorgon/skins/gorgon_bright.png"
+}
+material texture "models/hce/Gorgon/skins/gorgon_ultra.png"
 {
 	shader "shaders/hce_derez.fp"
 	brightmap "models/hce/Gorgon/skins/gorgon_bright.png"
@@ -12,6 +22,14 @@ pointlight HCE_GorgonGlow
 	offset 0 78 0
 }
 object HCE_Gorgon
+{
+	frame HCEM { light HCE_GorgonGlow }
+}
+object HCE_GorgonMajor
+{
+	frame HCEM { light HCE_GorgonGlow }
+}
+object HCE_GorgonUltra
 {
 	frame HCEM { light HCE_GorgonGlow }
 }

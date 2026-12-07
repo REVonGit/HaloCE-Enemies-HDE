@@ -1,9 +1,31 @@
-// the Gorgon (generator/gorgon_hw.py)
+// the Gorgon (generator/gorgon_hw.py): a skin per rank
 Model HCE_Gorgon
 {
 	Path "models/hce/Gorgon"
 	Model 0 "Gorgon.iqm"
 	SurfaceSkin 0 0 "skins/gorgon.png"
+	Scale 1.0 1.0 1.2
+	UseActorPitch
+	UseActorRoll
+	BaseFrame
+	FrameIndex HCEM A 0 0
+}
+Model HCE_GorgonMajor
+{
+	Path "models/hce/Gorgon"
+	Model 0 "Gorgon.iqm"
+	SurfaceSkin 0 0 "skins/gorgon_major.png"
+	Scale 1.0 1.0 1.2
+	UseActorPitch
+	UseActorRoll
+	BaseFrame
+	FrameIndex HCEM A 0 0
+}
+Model HCE_GorgonUltra
+{
+	Path "models/hce/Gorgon"
+	Model 0 "Gorgon.iqm"
+	SurfaceSkin 0 0 "skins/gorgon_ultra.png"
 	Scale 1.0 1.0 1.2
 	UseActorPitch
 	UseActorRoll

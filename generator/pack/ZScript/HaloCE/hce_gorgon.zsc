@@ -67,7 +67,7 @@ class HCE_Gorgon : HCE_LocustBase
 	{
 		hce_sideShot = "HCE_Needle"; hce_sideShots = 10; hce_sideSwap = 5; hce_sideGap = 4; hce_sideSpread = 2; hce_sideRange = 1400;
 		hce_sideRest = 80; hce_sideSound = "HCE/Gorgon/Needler"; hce_sideFlash = "FF60E0"; hce_sideAt = (30, 14, 78);
-		hce_sideModel = 0; hce_sideFar = "needler";
+		hce_sideFar = "needler";
 	}
 	override int HCE_MachineSize() { return 2; }
 	override int HCE_MachineWreckAfter() { return 83; }
@@ -97,6 +97,50 @@ class HCE_Gorgon : HCE_LocustBase
 		case 'idle': return 209; case 'walk': return 34; case 'run': return 35; case 'fire': return 41; case 'death': return 86;
 		}
 		return 30;
+	}
+}
+
+// The ranks (the user's "Gorgon has no ranks"), worn on its armour as the Locust's are (skins/gorgon_major.png, red;
+// gorgon_ultra.png, white: generator/gorgon_hw.py): each tougher, its Ballista quicker and its barrages longer.
+// The Major (red): the Ballista every 2.5 to 3.5 s, barrages of fourteen needles (seven a side), 2 to 2.5 s apart.
+class HCE_GorgonMajor : HCE_Gorgon
+{
+	//$Category "Halo CE/Covenant/Gorgon"
+	//$Title "Gorgon Major"
+	//$Sprite "HU8ZA0"
+	Default
+	{
+		Health 1200;
+		Tag "Gorgon Major";
+		HaloDoom_EnemyBase.HCE_Variant "gorgon major";
+		HaloDoom_EnemyBase.HCE_DamageModifier 0.70;
+		HaloDoom_EnemyBase.HCE_FirePattern 1, 1, 1, 2.50, 3.50, 0;
+	}
+	override void HCE_SideGuns()
+	{
+		Super.HCE_SideGuns();
+		hce_sideShots = 14; hce_sideSwap = 7; hce_sideGap = 3; hce_sideRest = 70;
+	}
+}
+// The Ultra (white): the Ballista in pairs (two needles half a second apart, every 3 to 4 s), barrages of sixteen
+// needles (eight a side), 1.7 to 2.2 s apart.
+class HCE_GorgonUltra : HCE_Gorgon
+{
+	//$Category "Halo CE/Covenant/Gorgon"
+	//$Title "Gorgon Ultra"
+	//$Sprite "HU8ZA0"
+	Default
+	{
+		Health 1600;
+		Tag "Gorgon Ultra";
+		HaloDoom_EnemyBase.HCE_Variant "gorgon ultra";
+		HaloDoom_EnemyBase.HCE_DamageModifier 0.60;
+		HaloDoom_EnemyBase.HCE_FirePattern 2, 2, 17, 3.00, 4.00, 0;
+	}
+	override void HCE_SideGuns()
+	{
+		Super.HCE_SideGuns();
+		hce_sideShots = 16; hce_sideSwap = 8; hce_sideGap = 3; hce_sideRest = 60;
 	}
 }
 

@@ -49,7 +49,13 @@ def raster(meshes, vals, size):
 LAVENDER = (182, 132, 214)
 COBALT = (44, 78, 226)
 ICE = ((120, 200, 255), (244, 252, 255))
+# its ranks (the user's "Gorgon has no ranks"), worn on its armour as the Locust wears its: the Minor in the original's
+# lavender and cobalt, the Major red with a near black stripe, the Ultra white with the cobalt
+RANKS = [('gorgon', LAVENDER, COBALT), ('gorgon_major', (196, 30, 36), (34, 30, 38)), ('gorgon_ultra', (226, 228, 240), COBALT)]
 def paint(raw, out, meshes):
+    """every rank's skin (skins/gorgon.png, gorgon_major.png, gorgon_ultra.png) and the bright map they share"""
+    for name, armour, accent in RANKS: paint_one(raw, out, meshes, name, armour, accent)
+def paint_one(raw, out, meshes, name='gorgon', armour=LAVENDER, accent=COBALT):
     """skins/gorgon.png and its bright map, gorgon_bright.png: the mod's grey colour map painted in the original
     Gorgon's colours, at the Locust's depth of shade and with the Elites' shine on its armour (the mod's map is twice
     as light on its plates as the Locust's and half as light on its shell). The blue goes where the model says: the
@@ -69,7 +75,7 @@ def paint(raw, out, meshes):
     xs = xf * (1 - shell)                                                                         # (the shell is plate too)
     cubes, gain = L.RANKS[0][2], L.RANKS[0][3]
     shine = L.SHINE; L.SHINE = 0.5                # (a duller shine than the Locust's: the original is weathered, not polished)
-    sk = L.plate_skins(grey, xs, meshes, 'gorgon', [('lav', LAVENDER, cubes, gain), ('blue', COBALT, cubes, gain)])
+    sk = L.plate_skins(grey, xs, meshes, 'gorgon', [('lav', armour, cubes, gain), ('blue', accent, cubes, gain)])
     L.SHINE = shine
     # where the blue goes (the model's own axes: x down, y across)
     from iqm import read_iqm
@@ -86,7 +92,7 @@ def paint(raw, out, meshes):
     nl = np.clip(lum * 1.15, 0, 1) ** 1.6
     crystal = np.array(ICE[0], float) * (1 - nl) + np.array(ICE[1], float) * nl
     rgb = rgb * (1 - sat) + crystal * sat
-    Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8)).save(os.path.join(out, 'gorgon.png'))
+    Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8)).save(os.path.join(out, name + '.png'))
     bright = np.clip(np.maximum(line, sat), 0, 1)
     Image.fromarray((np.repeat(bright, 3, axis=2) * 255).astype(np.uint8)).save(os.path.join(out, 'gorgon_bright.png'))
 
@@ -94,26 +100,24 @@ def paint(raw, out, meshes):
 def build(): F.build('Gorgon', UNIT, RAW, PACK, paint)
 
 
-MODELDEF = '''// the Gorgon (generator/gorgon_hw.py)
-Model HCE_Gorgon
+MODELDEF = '// the Gorgon (generator/gorgon_hw.py): a skin per rank\n' + ''.join('''Model %s
 {
 	Path "models/hce/Gorgon"
 	Model 0 "Gorgon.iqm"
-	SurfaceSkin 0 0 "skins/gorgon.png"
+	SurfaceSkin 0 0 "skins/%s.png"
 	Scale 1.0 1.0 1.2
 	UseActorPitch
 	UseActorRoll
 	BaseFrame
 	FrameIndex HCEM A 0 0
 }
-'''
-GLDEFS = '''// the Gorgon's skin: the pack's dissolve shader (a hardlight kill), its needles and its shell's lights drawn bright
-material texture "models/hce/Gorgon/skins/gorgon.png"
+''' % (c, k) for c, k in (('HCE_Gorgon', 'gorgon'), ('HCE_GorgonMajor', 'gorgon_major'), ('HCE_GorgonUltra', 'gorgon_ultra')))
+GLDEFS = "// the Gorgon's skins: the pack's dissolve shader (a hardlight kill), its needles drawn bright\n" + ''.join('''material texture "models/hce/Gorgon/skins/%s.png"
 {
 	shader "shaders/hce_derez.fp"
 	brightmap "models/hce/Gorgon/skins/gorgon_bright.png"
 }
-// its needles' glow on what is round it
+''' % k for k in ('gorgon', 'gorgon_major', 'gorgon_ultra')) + '''// its needles' glow on what is round it
 pointlight HCE_GorgonGlow
 {
 	color 0.55 0.8 1.0
@@ -121,6 +125,14 @@ pointlight HCE_GorgonGlow
 	offset 0 78 0
 }
 object HCE_Gorgon
+{
+	frame HCEM { light HCE_GorgonGlow }
+}
+object HCE_GorgonMajor
+{
+	frame HCEM { light HCE_GorgonGlow }
+}
+object HCE_GorgonUltra
 {
 	frame HCEM { light HCE_GorgonGlow }
 }
@@ -169,5 +181,14 @@ def install():
     patch('hcebest.covenant', 'E\tHCE_Gorgon\t', best)
 
 
+def skins():
+    """only the skins and their lumps (python3 generator/gorgon_hw.py skins): the built model's meshes repainted"""
+    from iqm import read_iqm
+    out = os.path.join(PACK, 'models', 'hce', 'Gorgon')
+    paint(RAW, os.path.join(out, 'skins'), read_iqm(os.path.join(out, 'Gorgon.iqm'))[1])
+    open(os.path.join(PACK, 'modeldef.hce_gorgon'), 'w').write(MODELDEF); open(os.path.join(PACK, 'gldefs.hce_gorgon'), 'w').write(GLDEFS)
+
+
 if __name__ == '__main__':
-    build(); install()
+    if sys.argv[1:] == ['skins']: skins()
+    else: build(); install()

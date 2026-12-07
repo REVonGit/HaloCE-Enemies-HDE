@@ -8590,7 +8590,7 @@ class HaloDoom_EnemyBase : Actor abstract
 	// (packs: the body's size, 1 small .. 3 the Enforcer) makes the death a machine's: on the killing hit a pop of
 	// sparks and smoke as it is knocked out of the air (its fall plays on), then where it lands (or 2 s on) it blows
 	// apart: the frag blast's flash (no damage), Halo's metal-chips debris sound, sparks, smoke and pieces of its hull
-	// (its own model, small, tumbling: HCE_LimbGib), and the wreck is gone. To change it, edit HCE_MachineBurst.
+	// (cut from its own model: HCE_Shard, tumbling as HCE_LimbGib), and the wreck is gone. To change it, edit HCE_MachineBurst.
 	int hce_machineWreck;                  // a downed machine's tics since the kill, until it blows apart (0: none)
 	virtual int HCE_MachineSize() { return 0; }
 	virtual bool HCE_MachineFalls() { return true; }    // false: blown apart on the killing hit, no fall first
@@ -8626,13 +8626,9 @@ class HaloDoom_EnemyBase : Actor abstract
 				vector3 at = pos + (frandom(-radius, radius) * 0.4, frandom(-radius, radius) * 0.4, height * frandom(0.2, 0.7));
 				let g = HCE_LimbGib(Spawn("HCE_LimbGib", at, ALLOW_REPLACE));
 				if(!g) continue;
-				g.hce_def = GetClassName(); g.hce_path = HCE_ModelPath(); g.hce_model = HCE_ModelFile(); g.hce_tex = 'None';
-				// its hull (surface 0): a shard of it; one blown apart on the kill (a Geist) in pieces of a size to see,
-				// each one of its surfaces
-				bool big = !HCE_MachineFalls();
-				g.hce_hideAllBut = big ? k % 2 + 1 : 1;
+				g.hce_def = GetClassName(); g.hce_path = HCE_ModelPath(); g.hce_model = HCE_Shard(k); g.hce_tex = 'None';
 				g.hce_rest = 3; g.master = self;
-				g.A_SetScale(big ? frandom(0.25, 0.45) : frandom(0.06, 0.14));
+				g.A_SetScale(frandom(0.8, 1.05));
 				double a = frandom(0, 360), p = frandom(-75, -15);
 				g.vel = (cos(a) * cos(p), sin(a) * cos(p), -sin(p)) * frandom(6, 13);
 				g.HCE_Launch(a, p);
@@ -8643,10 +8639,18 @@ class HaloDoom_EnemyBase : Actor abstract
 		if(hce_shellActor) hce_shellActor.Destroy();
 	}
 
+	// The k-th piece of its hull (any k: they come round again), cut from its own model where it lies (generator/shards.py:
+	// <model>_shard1..8.iqm beside it, one surface, so its MODELDEF's skin is on it): pieces of it, not it made small (the
+	// user's "Why is the debris for things exploding literally just miniature versions of the thing that just exploded?")
+	Name HCE_Shard(int k)
+	{
+		String f = String.Format("%s", HCE_ModelFile());
+		return f.Left(f.Length() - 4) .. String.Format("_shard%d.iqm", k % 8 + 1);
+	}
+
 	// A body with no death animation blows apart: the frag blast's flash, shockwave and sound (HaloDoom Evolved's,
-	// where loaded; no damage), a burst of its blood, and 'pieces' of its shell: its own model at a quarter to
-	// two-fifths size, each showing one of its surfaces, flung out and up tumbling (HCE_LimbGib), to land and lie
-	// there. To change the pieces, edit the 6 and the scale range.
+	// where loaded; no damage), a burst of its blood, and pieces of its shell (HCE_Shard: cut from its own model), flung
+	// out and up tumbling (HCE_LimbGib), to land and lie there. To change the pieces, edit the 6 and the scale range.
 	void HCE_ShatterBody()
 	{
 		hce_gibbed = true; HCE_FeignOver(); hce_brutality += 6;
@@ -8662,10 +8666,9 @@ class HaloDoom_EnemyBase : Actor abstract
 			vector3 at = pos + (frandom(-radius, radius) * 0.4, frandom(-radius, radius) * 0.4, height * frandom(0.3, 0.7));
 			let g = HCE_LimbGib(Spawn("HCE_LimbGib", at, ALLOW_REPLACE));
 			if(!g) continue;
-			g.hce_def = GetClassName(); g.hce_path = HCE_ModelPath(); g.hce_model = HCE_ModelFile(); g.hce_tex = 'None';
-			g.hce_hideAllBut = (k % 4) + 1;                 // one surface of the body each: hull, legs, plates...
+			g.hce_def = GetClassName(); g.hce_path = HCE_ModelPath(); g.hce_model = HCE_Shard(k); g.hce_tex = 'None';
 			g.hce_rest = 6; g.master = self;
-			g.A_SetScale(frandom(0.25, 0.4));
+			g.A_SetScale(frandom(0.8, 1.05));
 			double a = frandom(0, 360), p = frandom(-70, -20);
 			g.vel = (cos(a) * cos(p), sin(a) * cos(p), -sin(p)) * frandom(7, 15);
 			g.HCE_Launch(a, p);

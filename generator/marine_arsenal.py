@@ -54,7 +54,7 @@ ARSENAL = {
     'ma37':             ('shigure_ma37', None),   # Shigure's MA37 (Raw Assets/ma37.zip, ma37_shigure.py)
     'sidekick':         ('dig', ('weapons/pistol/00_mac/models/h_pistol.JMS', SH + '00_mac/bitmaps/h small arms ARGL HG')),
     'bulldog':          ('ce_bulldog', None),     # HDE's own Bulldog, reinterpreted as a Halo CE gun (bulldog_ce.py)
-    'grenade_launcher': ('ce_gl', None),         # HDE's own grenade launcher, reinterpreted as a Halo CE gun (gl_ce.py)
+    'grenade_launcher': ('supplied', 'gl_supplied'),   # the grenade launcher model handed over as a raw asset (gl_supplied.py; gl_ce.py was HDE's own)
     'stanchion':        ('dig', ('weapons/sniper_rifle/99_mac/models/base superhigh.JMS', SH + '99_mac/bitmaps/h small arms SR SG')),
     'hydra':            ('hde_ce', 'hydra_ce'),      # HDE's own Hydra, reinterpreted as a Halo CE gun
     'sticky_detonator': ('sticky', None),        # the Sidekick in green with HDE's sticky bomb in its muzzle (sticky_ce.py)

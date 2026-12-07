@@ -53,10 +53,10 @@ def unpack(src):
     raise FileNotFoundError(f'no .blend under {src}')
 
 
-def texture(texdir, pos, nrm, uv, tris):
-    """the commando_base colour map with the shading baked in (see above), at its own size, 0..1"""
+def texture(texdir, pos, nrm, uv, tris, prefix='commando_base'):
+    """the <prefix> colour map with the shading baked in (see above), at its own size, 0..1"""
     def load(n, mode='RGB'):
-        return np.asarray(Image.open(f'{texdir}/commando_base_{n}.png').convert(mode), np.float32) / 255
+        return np.asarray(Image.open(f'{texdir}/{prefix}_{n}.png').convert(mode), np.float32) / 255
     base, nmap = load('BaseColor'), load('Normal')
     metal, rough = load('Metallic', 'L'), load('Roughness', 'L')
     S = base.shape[0]

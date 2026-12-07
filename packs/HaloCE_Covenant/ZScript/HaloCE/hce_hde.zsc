@@ -101,6 +101,13 @@ class HCE_HDEPickupResolver : HCE_PickupResolver
 		return ok.Size() ? ok[random[HCEPreset](0, ok.Size() - 1)] : 'None';
 	}
 
+	// HaloDoom Evolved's player has shields up (a plasma pistol's overcharge is for them)
+	override bool PlayerShielded(Actor p)
+	{
+		let hp = HaloPlayer(p);
+		return hp && hp.shields > 0;
+	}
+
 	// HaloDoom Evolved's flashlight is on (enemies notice its beam: HCE_MissileTracker.Flashlight)
 	override bool FlashlightOn(Actor p)
 	{

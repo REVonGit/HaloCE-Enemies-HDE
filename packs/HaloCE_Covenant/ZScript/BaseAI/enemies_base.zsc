@@ -1892,7 +1892,7 @@ class HaloDoom_EnemyBase : Actor abstract
 			else { HCE_Hold(); if(random(0, 200) == 0) HCE_Say('KeepWatch', 0.5, 35 * 10); }
 			return;
 		}
-		if(!hce_canSee && hce_cvState == 0 && level.maptime - hce_lastSeen > 25)
+		if(!hce_canSee && hce_cvState == 0 && level.maptime - hce_lastSeen > 25 && !(hce_shotsLeft > 0 && HCE_BlindFire()))
 		{
 			if(HCE_TryFlush()) return;
 			// a squad member stays with its leader instead of hunting on its own
@@ -1916,7 +1916,8 @@ class HaloDoom_EnemyBase : Actor abstract
 		if(bHCE_Jetpack && HCE_TryJet(d)) return;
 
 		double toT = AngleTo(target);
-		if(d > hce_rangeMax) { moveA = HCE_NavSteer(target.pos) ? hce_navAng : toT; spd = hce_runSpeed; }   // (round what's between, the map's graph)
+		double reach = HCE_ShortReach();      // (a short-ranged gun: in to where it reaches)
+		if(d > hce_rangeMax || (reach > 0 && d > reach * 0.85)) { moveA = HCE_NavSteer(target.pos) ? hce_navAng : toT; spd = hce_runSpeed; }   // (round what's between, the map's graph)
 		else if((d < hce_rangeMin * 0.5 && hce_rangeMin > 0) || d < HCE_MinRange())
 		{
 			// too close: give ground diagonally, only where there is room behind
@@ -4491,7 +4492,7 @@ class HaloDoom_EnemyBase : Actor abstract
 		if(hce_holdFire) { if(hce_shotsLeft > 0) HCE_StopFireLoop(); hce_shotsLeft = 0; hce_chargeTics = 0; return; }   // "hold fire"
 		if(hce_patShotsMax > 0) { HCE_UpdatePattern(dist); return; }
 		// legacy: Halo burst duration / separation
-		if(!hce_canSee || dist > hce_maxRange) { hce_burstTics = 0; HCE_FuelRodDrop(); return; }
+		if(!hce_canSee || dist > HCE_Reach()) { hce_burstTics = 0; HCE_FuelRodDrop(); return; }
 		if(HCE_FuelRodCharging()) return;
 		if(hce_burstTics > 0)
 		{
@@ -4727,7 +4728,9 @@ class HaloDoom_EnemyBase : Actor abstract
 			HCE_GunLimits();
 			if(hce_gunTics > 0) { hce_trigBurst = hce_gunPull; hce_trigGap = hce_gunPullGap; }   // (the gun's own: a burst gun's pull, or one round a pull)
 		}
-		if((!hce_canSee || dist > hce_maxRange || !target) && !(HCE_MidPull() && target))
+		bool blind = !hce_canSee && HCE_BlindFire();
+		if(blind) dist = (hce_lastKnown.xy - pos.xy).Length();       // (suppressing: how far the spot he was seen at is)
+		if(((!hce_canSee && !blind) || dist > HCE_Reach() || !target) && !(HCE_MidPull() && target))
 		{
 			if(hce_shotsLeft > 0) HCE_EndBurst(0.5);
 			if(hce_chargeTics > 0) { hce_chargeTics = 0; A_StopSound(CHAN_7); hce_sepTics = 20; }
@@ -4766,7 +4769,8 @@ class HaloDoom_EnemyBase : Actor abstract
 		if(--hce_sepTics > 0) return;
 		if(HCE_AmmoCheck()) return;
 		{ int w = HCE_GunNotReady(); if(w > 0) { hce_sepTics = w; return; } }      // (the gun's own recovery after its last burst)
-		if(hce_specialFire > 0 && hce_patChargeTics > 0 && frandom(0, 1) < hce_specialChance * HCE_D(HCE_D_OVERCHARGE)
+		// (a plasma pistol's overcharge is for a shield: the user's "Overcharge only against shields". Shields down, plain)
+		if(hce_specialFire > 0 && hce_patChargeTics > 0 && HCE_SpecialNow() && frandom(0, 1) < hce_specialChance * HCE_D(HCE_D_OVERCHARGE)
 			&& !(bHCE_Lobbed && !HCE_LobPossible((class<Actor>)(hce_projectile), height * 0.5 + hce_gunOffset.z, 26)))
 		{
 			hce_chargeTics = hce_patChargeTics;
@@ -4787,6 +4791,7 @@ class HaloDoom_EnemyBase : Actor abstract
 		if(hce_gunBurst > 0) hce_shotsLeft = min(hce_shotsLeft, hce_gunBurst);   // (but no longer than the gun's burst)
 		if(hce_magSize > 0 && hce_mag > 0) hce_shotsLeft = min(hce_shotsLeft, hce_mag);   // (nor more than the magazine holds)
 		if(hce_trigBurst > 1) hce_shotsLeft = max(1, (hce_shotsLeft + hce_trigBurst - 1) / hce_trigBurst) * hce_trigBurst;   // whole pulls
+		if(HCE_SnipeGun() && hce_trigBurst <= 1) hce_shotsLeft = 1;      // (a sniper takes aim for every round, its glint first)
 		hce_shotTics = 0;
 		hce_burstShot = 0; hce_pullShot = 0;
 		if(hce_fireLoop)
@@ -4826,6 +4831,62 @@ class HaloDoom_EnemyBase : Actor abstract
 		static const String key[] = { "rocket", "hydra", "grenade", "40mm", "stickydet", "fuelrod", "plasmacaster", "chargedplasma", "mortar" };
 		for(int i = 0; i < key.Size(); i++) if(p.IndexOf(key[i]) >= 0) return true;
 		return false;
+	}
+
+	// Its greatest distance to fire a short-ranged gun at (the user's "Maximum range for short-range guns"): shotguns
+	// past their spread, the flamethrower past its flames' reach, are not fired from across the map; the shooter
+	// closes in first. 0 for any other gun.
+	double HCE_ShortReach()
+	{
+		String p = String.Format("%s", hce_projectile);
+		p = p.MakeLower();
+		if(p.IndexOf("shotgunpellet") >= 0 || p.IndexOf("buckshot") >= 0) return 560;
+		if(p.IndexOf("scattershot") >= 0) return 640;
+		if(p.IndexOf("flame") >= 0) return 420;
+		return 0;
+	}
+	double HCE_Reach() { double r = HCE_ShortReach(); return r > 0 ? min(hce_maxRange, r) : hce_maxRange; }
+
+	// a plasma pistol's overcharge waits for a shield to strip (other guns' specials, a Plasma Caster's or a particle
+	// beam's, are rolled as before)
+	bool HCE_SpecialNow()
+	{
+		String p = String.Format("%s", hce_projectile);
+		String sp = String.Format("%s", hce_specialProj);
+		bool pistol = p.IndexOf("PlasmaPistol") >= 0 && (sp == "None" || sp == "" || sp.IndexOf("ChargedPlasma") >= 0);
+		return !pistol || HCE_TargetShielded();
+	}
+
+	// its target's energy shield is up: HDE's player shields (through the pickup resolver), an enemy's ShieldProcessor
+	bool HCE_TargetShielded()
+	{
+		if(!target) return false;
+		if(target.player) { let r = HCE_SharedResolver(); return r && r.PlayerShielded(target); }
+		let e = HaloDoom_EnemyBase(target);
+		return e && e.HCE_ShieldUp();
+	}
+
+	// Suppressing fire at where the target was last seen (the user's "Suppressive fire at your last seen spot"): an
+	// automatic (four or more rounds a burst; no explosive, lobbed, beam or short-ranged gun) keeps its burst going
+	// for up to HCE_BLIND tics after the target ducks out of sight, at his last seen spot, while its line there
+	// reaches the cover he went behind (128 of the spot, or most of the way to it).
+	const HCE_BLIND = 60;
+	int hce_blindTic; bool hce_blindLast;
+	bool HCE_BlindFire()
+	{
+		if(hce_blindTic == level.maptime) return hce_blindLast;
+		hce_blindTic = level.maptime; hce_blindLast = false;
+		if(!target || hce_canSee || target.health <= 0) return false;
+		int gone = level.maptime - hce_lastSeen;
+		if(gone < 1 || gone > HCE_BLIND || hce_patShotsMax < 4) return false;
+		if(bHCE_Lobbed || bHCE_Beam || HCE_ExplosiveWeapon() || HCE_ShortReach() > 0 || HCE_SnipeGun()) return false;
+		vector3 from = Vec3Angle(hce_gunOffset.x, angle, height * 0.5 + hce_gunOffset.z);
+		vector3 d = level.Vec3Diff(from, hce_lastKnown + (0, 0, target.height * 0.55));
+		double l = d.Length(); if(l < 64 || l > hce_maxRange) return false;
+		FLineTraceData lt;
+		LineTrace(VectorAngle(d.x, d.y), l, -asin(clamp(d.z / l, -1., 1.)), TRF_THRUACTORS, height * 0.5 + hce_gunOffset.z, hce_gunOffset.x, data: lt);
+		hce_blindLast = lt.HitType == TRACE_HitNone || lt.Distance > max(l * 0.6, l - 128);
+		return hce_blindLast;
 	}
 
 	// Its least distance to fire an explosive weapon at (the user's "NPCs should have a minimum engagment distance when
@@ -5194,7 +5255,7 @@ class HaloDoom_EnemyBase : Actor abstract
 		class<Actor> pc = (class<Actor>)(hce_projectile);
 		if(!pc) return;
 		// legacy mode rolls the overcharge per shot
-		if(!special && hce_patShotsMax <= 0) special = hce_specialFire > 0 && frandom(0, 1) < hce_specialChance * HCE_D(HCE_D_OVERCHARGE);
+		if(!special && hce_patShotsMax <= 0) special = hce_specialFire > 0 && HCE_SpecialNow() && frandom(0, 1) < hce_specialChance * HCE_D(HCE_D_OVERCHARGE);
 		int n = max(1, hce_projectilesPerShot);
 		if(special)
 		{
@@ -5426,6 +5487,8 @@ class HaloDoom_EnemyBase : Actor abstract
 		if(HCE_TrueAim()) return err;
 		bool isAuto = hce_patShotsMax >= 4 || hce_burstMax > 0.5;
 		err = max(err, isAuto ? 2.5 : 1.2) * HCE_SpreadScale() * HCE_D(HCE_D_PROJ_ERROR);   // automatics: no laser-accurate tags
+		// on the move, wider (the user's "Accuracy penalty while moving"): up to 1.75 times at a full run
+		if(hce_runSpeed > 0) err *= 1.0 + 0.75 * min(1.0, vel.xy.Length() / hce_runSpeed);
 		if(isAuto) err *= min(2.0, 1.0 + 0.12 * hce_burstShot);            // automatic bloom
 		hce_burstShot++;
 		return err;
@@ -5484,6 +5547,7 @@ class HaloDoom_EnemyBase : Actor abstract
 	{
 		if(hce_barrel && hce_barrel.health > 0 && level.maptime < hce_barrelUntil && !bHCE_Beam)
 			return hce_barrel.pos + (0, 0, hce_barrel.height * 0.5);      // the barrel beside the target
+		if(!hce_canSee && HCE_BlindFire()) return hce_lastKnown + (0, 0, target.height * 0.55);   // (suppressing his last seen spot)
 		double t = min(35.0, Distance3D(target) / max(4.0, hce_projSpeed));
 		double lead = HCE_TrueAim() ? hce_leadFraction : min(1.0, hce_leadFraction * 0.5 + HCE_D(HCE_D_LEADING));
 		vector3 want = target.pos + (0, 0, target.height * 0.55) + target.vel * t * lead;
@@ -9707,6 +9771,7 @@ class HCE_PickupResolver play
 {
 	virtual Name WeaponOf(Actor a) { return 'None'; }
 	virtual bool FlashlightOn(Actor p) { return false; }      // HaloDoom Evolved's flashlight (hce_hde.zsc)
+	virtual bool PlayerShielded(Actor p) { return false; }    // HaloDoom Evolved's player shields up (hce_hde.zsc)
 	// HaloDoom Evolved's weapon presets (its game types: halodoom_gametype): whether the preset lets this gun spawn,
 	// and an allowed gun of the same power tier to drop in its place ('None': nothing). Everything is allowed without HDE.
 	virtual bool WeaponAllowed(Name w) { return true; }

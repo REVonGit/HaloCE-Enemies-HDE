@@ -657,6 +657,8 @@ class HCE_RideService : Service
 		if(request ~== "fire")
 		{
 			if(e.hce_ride != 1 || !e.target || e.target.health <= 0) return "0";
+			// (an explosive gun holds fire at a target nearer than its blast allows: HCE_MinRange: "near")
+			if(e.Distance3D(e.target) < e.HCE_MinRange()) return "near";
 			// (stringArg "x y z": the gun's muzzle where the vehicle has him sitting, his shots from there. From his
 			// standing muzzle, his body's way in his seat, they came out of the air beside him or inside the vehicle)
 			Array<String> m; stringArg.Split(m, " ");

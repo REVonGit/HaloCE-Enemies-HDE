@@ -617,9 +617,7 @@ class HCE_SpawnAllHandler : EventHandler
 	static HaloDoom_EnemyBase LookedAtMarine(PlayerPawn pl)
 	{
 		if(!pl || !pl.player) return null;
-		FLineTraceData d;
-		pl.LineTrace(pl.angle, 2048, pl.pitch, 0, pl.player.viewheight, data: d);
-		let m = HaloDoom_EnemyBase(d.HitActor);
+		let m = HaloDoom_EnemyBase(HaloDoom_EnemyBase.HCE_EyeActor(pl, 2048));      // (from his view: a vehicle's seat's camera)
 		if(!m || !m.hce_enabled || m.health <= 0 || m.hce_team != HCE_TEAM_HUMAN || !m.bFRIENDLY) return null;
 		return m;
 	}
@@ -732,7 +730,8 @@ class HCE_SpawnAllHandler : EventHandler
 		}
 		if(o <= 6)
 		{
-			Actor aimed = pl.AimTarget();
+			Actor aimed = HaloDoom_EnemyBase.HCE_EyeActor(pl, 8192);
+			if(!aimed && (!pl.player.camera || pl.player.camera == pl)) aimed = pl.AimTarget();      // (on foot, the autoaim's pick as before)
 			for(int i = 0; i < squad.Size(); i++) squad[i].HCE_FireOrder(o, aimed);
 			AckRandom(squad);
 			return;
@@ -741,7 +740,7 @@ class HCE_SpawnAllHandler : EventHandler
 		{
 			// the switch in the crosshair: a line with a use special
 			FLineTraceData d;
-			pl.LineTrace(pl.angle, 1536, pl.pitch, TRF_THRUACTORS, pl.player.viewheight, data: d);
+			HaloDoom_EnemyBase.HCE_EyeTrace(pl, 1536, TRF_THRUACTORS, d);
 			Line sw = null; int side = 0;
 			if(d.HitType == TRACE_HitWall && d.HitLine && d.HitLine.special && (d.HitLine.activation & (SPAC_Use | SPAC_UseThrough)))
 			{ sw = d.HitLine; side = d.LineSide; }
@@ -780,7 +779,7 @@ class HCE_SpawnAllHandler : EventHandler
 		}
 		if(squad.Size() == 0) return;
 		FLineTraceData d;
-		pl.LineTrace(pl.angle, 1536, pl.pitch, TRF_THRUACTORS, pl.player.viewheight, data: d);
+		HaloDoom_EnemyBase.HCE_EyeTrace(pl, 1536, TRF_THRUACTORS, d);
 		vector3 at = d.HitLocation;
 		Actor gun = null; double gd = 72;
 		let bi = BlockThingsIterator.CreateFromPos(at.x, at.y, at.z, 0, 72, false);

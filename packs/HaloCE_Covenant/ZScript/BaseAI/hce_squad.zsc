@@ -371,14 +371,42 @@ mixin class HCE_SquadCode
 	// "take position": the squad goes to where the player points, each to a spot of his own around it (rings 2.2
 	// radii apart, on the same floor, with a clear way from the point), facing the way the player looks. Pointed at
 	// a lift, they crowd onto its floor: spots inside that sector only, and whoever doesn't fit waits beside it
+	// where a player looks from and which way: his view, which in one of HDE-Maps' vehicles is its seat's camera, not
+	// his own eyes (his body is held still in the seat, turned whichever way it was: every order aimed by the
+	// crosshair went off that way, the user's "orders don't seem to work from the driver's seat")
+	static Vector3, double, double HCE_Eye(PlayerPawn pl)
+	{
+		Actor eye = pl.player ? pl.player.camera : null;
+		if(eye && eye != pl) return eye.pos + (0, 0, eye.CameraHeight > 0 ? eye.CameraHeight : 0), eye.angle, eye.pitch;
+		return pl.pos + (0, 0, pl.player ? pl.player.viewheight : pl.height * 0.8), pl.angle, pl.pitch;
+	}
+	// a line from there along his aim (flags: LineTrace's; TRF_ABSPOSITION is added)
+	static void HCE_EyeTrace(PlayerPawn pl, double dist, int flags, out FLineTraceData d)
+	{
+		Vector3 o; double a, p; [o, a, p] = HCE_Eye(pl);
+		pl.LineTrace(a, dist, p, flags | TRF_ABSPOSITION, o.z, o.x, o.y, data: d);
+	}
+	// the first monster or player along his aim (past anything else in the way, his own vehicle's hull among it), or null
+	static Actor HCE_EyeActor(PlayerPawn pl, double dist)
+	{
+		Vector3 o; double a, p; [o, a, p] = HCE_Eye(pl);
+		Vector3 dir = (Actor.AngleToVector(a, cos(p)), -sin(p));
+		for(int k = 0; k < 6 && dist > 0; k++)
+		{
+			FLineTraceData d;
+			pl.LineTrace(a, dist, p, TRF_ABSPOSITION, o.z, o.x, o.y, data: d);
+			if(d.HitType != TRACE_HitActor || !d.HitActor) return null;
+			let t = d.HitActor;
+			if(t != pl && t.health > 0 && (t.bISMONSTER || t.player)) return t;
+			double went = d.Distance + max(t.radius, 8) * 2; o += dir * went; dist -= went;
+		}
+		return null;
+	}
 	static void HCE_TakePosition(Array<HaloDoom_EnemyBase> squad, PlayerPawn pl)
 	{
 		if(squad.Size() == 0 || !pl || !pl.player) return;
 		FLineTraceData d;
-		// (where he looks: from his view, which in one of HDE-Maps' vehicles is its seat's camera, not his own eyes)
-		Actor eye = pl.player.camera;
-		if(eye && eye != pl) pl.LineTrace(eye.angle, 4096, eye.pitch, TRF_THRUACTORS | TRF_ABSPOSITION, eye.pos.z, eye.pos.x, eye.pos.y, data: d);
-		else pl.LineTrace(pl.angle, 4096, pl.pitch, TRF_THRUACTORS, pl.player.viewheight, data: d);
+		HCE_EyeTrace(pl, 4096, TRF_THRUACTORS, d);
 		vector2 at = d.HitLocation.xy;
 		if(d.HitType == TRACE_HitWall)                    // a wall: the floor in front of it
 			at -= Actor.AngleToVector(pl.angle, squad[0].radius * 2);
@@ -1924,7 +1952,7 @@ class HCE_Breach : Thinker
 	{
 		if(squad.Size() == 0 || !pl || !pl.player) return false;
 		FLineTraceData d;
-		pl.LineTrace(pl.angle, 2048, pl.pitch, TRF_THRUACTORS, pl.player.viewheight, data: d);
+		HaloDoom_EnemyBase.HCE_EyeTrace(pl, 2048, TRF_THRUACTORS, d);
 		Array<int> doorTags;
 		DoorTags(doorTags);
 		Line l = d.HitType == TRACE_HitWall && IsDoorLine(d.HitLine, doorTags) ? d.HitLine : null;

@@ -226,7 +226,7 @@ CHIEF_LINES = {'follow me': 'FollowMe', 'hold fire': 'HoldFire', 'open fire': 'O
                'hold position': 'HoldPosition', 'pressbutton': 'PressButton', 'press button': 'PressButton',
                'regroup': 'Regroup', 'reload command': 'Reload', 'reload': 'Reload', 'stack up': 'StackUp',
                'take position there': 'TakePosition', 'take position': 'TakePosition', 'frag and clear': 'FragClear',
-               'get in': 'GetIn', 'get out': 'GetOut', 'take vehicle': 'TakeVehicle',      # (the vehicle orders: HDE-Maps' vehicles)
+               'get in': 'GetIn', 'get out': 'GetOut', 'take vehicle': 'TakeVehicle', 'repair vehicle': 'RepairVehicle',      # (the vehicle orders: HDE-Maps' vehicles)
                'taking driver': 'TakeDriver', 'take gunner': 'TakeGunner', 'taking passenger': 'TakePassenger'}      # (a seat taken from a Marine in it)
 # takes heard far less often than the rest of their order's (each other take is listed CHIEF_RARE_WEIGHT times over in
 # its $random): (key, file number). 'Taking Driver 7' came as '(Very rare line)'
@@ -370,7 +370,7 @@ def main():
                                           'alias hce_button "netevent hce_squad 9"\nalias hce_reload "netevent hce_squad 10"\n'
                                           'alias hce_stackup "netevent hce_squad 11"\nalias hce_takeposition "netevent hce_squad 12"\n'
                                           'alias hce_fragclear "netevent hce_squad 13"\n'
-                                          'alias hce_getin "netevent hce_squad 14"\nalias hce_getout "netevent hce_squad 15"\nalias hce_takevehicle "netevent hce_squad 16"\n'
+                                          'alias hce_getin "netevent hce_squad 14"\nalias hce_getout "netevent hce_squad 15"\nalias hce_takevehicle "netevent hce_squad 16"\nalias hce_repairvehicle "netevent hce_squad 17"\n'
                                           'addkeysection "Halo CE Squad" hce_squad\n'
                                           'addmenukey "Squad: order wheel (hold)" +hce_wheel\n'
                                           'addmenukey "Squad: order wheel, Movement page (hold)" +hce_wheel_move\n'
@@ -381,7 +381,7 @@ def main():
                                           'addmenukey "Squad: medic" hce_medic\naddmenukey "Squad: press that button" hce_button\n'
                                           'addmenukey "Squad: reload" hce_reload\naddmenukey "Squad: take position there" hce_takeposition\n'
                                           'addmenukey "Squad: stack up on that door" hce_stackup\naddmenukey "Squad: frag and clear" hce_fragclear\n'
-                                          'addmenukey "Squad: get in my vehicle" hce_getin\naddmenukey "Squad: get out" hce_getout\naddmenukey "Squad: take that vehicle" hce_takevehicle\n'
+                                          'addmenukey "Squad: get in my vehicle" hce_getin\naddmenukey "Squad: get out" hce_getout\naddmenukey "Squad: take that vehicle" hce_takevehicle\naddmenukey "Squad: repair that vehicle" hce_repairvehicle\n'
                                           '\n// the bestiary on a key (Options > Customize Controls > Halo CE Bestiary)\n'
                                           'addkeysection "Halo CE Bestiary" hce_bestiarykeys\n'
                                           'addmenukey "Open the bestiary" hce_bestiary\n')

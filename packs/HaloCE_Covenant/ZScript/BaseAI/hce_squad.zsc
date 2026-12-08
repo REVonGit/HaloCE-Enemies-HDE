@@ -991,6 +991,71 @@ mixin class HCE_SquadCode
 		return true;
 	}
 
+	// "repair vehicle" (the user's new Chief lines, "Repair vehicle"): a Marine with a flamethrower in his hands runs
+	// to the vehicle the player points out (HDE-Maps' vehicles, through its HDEMP_VehicleService: the one in the
+	// crosshair, else his own, else the nearest damaged), stands at its hull and welds it with the flamethrower's
+	// welding laser, as the player can (VEH_FIX of Halo's vitality a tic, HDE-Maps' HDEMP_Vehicle.Fix), until it is
+	// whole, gone, or 30 seconds have passed. (true: busy with it this tic)
+	Actor hce_weldFor; int hce_weldTics, hce_weldPhase; vector3 hce_weldAt;
+	const VEH_FIX = 0.6;
+	static Service HCE_VehService() { return ServiceIterator.Find("HDEMP_VehicleService").Next(); }
+	bool HCE_HasFlamer() { String w = String.Format("%s", hce_dropWeapon); return w ~== "Halo_Flamethrower"; }
+	bool HCE_WeldOrder(Actor veh)
+	{
+		if(!veh || !HCE_InSquad() || health <= 0 || hce_betrayed || !HCE_HasFlamer()) return false;
+		hce_weldFor = veh; hce_weldPhase = 0; hce_weldTics = 35 * 30;
+		hce_scavItem = null; hce_medicFor = null;
+		if(InStateSequence(CurState, ResolveState("Spawn"))) SetStateLabel("See");
+		return true;
+	}
+	void HCE_WeldStop()
+	{
+		if(hce_weldPhase == 1) { A_StopSound(CHAN_7); A_StartSound("Halo/Weapons/Flamer/Weld/RepairEnd", CHAN_AUTO, CHANF_OVERLAP); HCE_Play(HCE_A_IDLE, true, true); }
+		hce_weldFor = null; hce_weldPhase = 0;
+	}
+	bool HCE_WeldTick()
+	{
+		let svc = HCE_VehService(); let v = hce_weldFor;
+		if(!svc || !v || v.health <= 0 || health <= 0 || hce_betrayed || !HCE_HasFlamer() || --hce_weldTics <= 0) { HCE_WeldStop(); return false; }
+		HCE_StopFireLoop(); hce_shotsLeft = 0;
+		// (where on its hull: the point nearest him, asked again as he goes)
+		if(hce_weldPhase == 0 || level.maptime % 17 == 0)
+		{
+			Array<String> m; svc.GetString("spot", String.Format("%.1f %.1f %.1f", pos.x, pos.y, pos.z + height * 0.5), 0, 0, v).Split(m, " ");
+			if(m.Size() >= 3) hce_weldAt = (m[0].ToDouble(), m[1].ToDouble(), m[2].ToDouble());
+		}
+		vector2 d = hce_weldAt.xy - pos.xy; double dist = d.Length();
+		if(hce_weldPhase == 0)
+		{
+			if(dist > radius + 40)
+			{
+				HCE_Move(VectorAngle(d.x, d.y), hce_runSpeed);
+				A_SetAngle(hce_moveAngle, SPF_INTERPOLATE);
+				HCE_PickMoveAnim();
+				return true;
+			}
+			HCE_Brake(); hce_weldPhase = 1;
+			A_StartSound("Halo/Weapons/Flamer/Weld/Start", CHAN_AUTO, CHANF_OVERLAP);
+			A_StartSound("Halo/Weapons/Flamer/Weld/RepairLoop", CHAN_7, CHANF_LOOPING);
+			HCE_Play(HCE_HasAnim(HCE_A_FIRE) ? HCE_A_FIRE : HCE_A_IDLE, true, true);
+		}
+		if(dist > radius + 96) { A_StopSound(CHAN_7); hce_weldPhase = 0; return true; }      // (it moved off: after it)
+		HCE_Brake();
+		A_SetAngle(VectorAngle(d.x, d.y), SPF_INTERPOLATE);
+		// (the laser: an orange line from his gun to the hull, flickering, and HDE's welding sparks where it meets it)
+		vector3 g = HCE_Muzzle(); vector2 o = RotateVector((g.x + radius * 0.5, -g.y), angle);
+		vector3 mu = pos + (o, height * 0.5 + g.z), ray = hce_weldAt - mu; double len = ray.Length();
+		if(level.maptime % 2 == 0)
+		{
+			int n = clamp(int(len / 6), 2, 40);
+			for(int k = 0; k <= n; k++) { vector3 q = ray * (double(k) / n) + (o, height * 0.5 + g.z); A_SpawnParticle("FFA040", SPF_FULLBRIGHT, 2, 2.5, 0, q.x, q.y, q.z); }
+			let em = Spawn("WeldingParticleEmitter", hce_weldAt - (len > 1 ? ray / len : (0, 0, 0)) * 2, ALLOW_REPLACE);
+			if(em) { em.angle = angle + 180; em.pitch = len > 1 ? -asin(clamp(-ray.z / len, -1, 1)) : 0; }
+		}
+		if(svc.GetDouble("fix", "", 0, VEH_FIX, v) <= 0) { HCE_WeldStop(); return true; }
+		return true;
+	}
+
 	bool HCE_IsJohnson() { return hce_voice == 'Marine_Johnson'; }
 
 	// Takes a squad order (HCE_ORDER_FOLLOW / HOLD / REGROUP): hold remembers the spot it stands on, regroup runs for 8 s.

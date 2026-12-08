@@ -1656,6 +1656,7 @@ class HaloDoom_EnemyBase : Actor abstract
 		if(hce_wantReload && hce_shotsLeft <= 0 && HCE_ReloadOrderTick()) return;
 		if(hce_liftSec && HCE_LiftTick()) return;
 		if(hce_medicFor && HCE_MedicTick()) return;
+		if(hce_weldFor && HCE_WeldTick()) return;
 		if(HCE_PlayerLaneTick()) return;
 		if(hce_scavItem && HCE_ScavengeTick()) return;
 		if(hce_scavOff == 0) hce_scavOff = random(1, 35);

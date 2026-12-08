@@ -39,6 +39,7 @@ alias hce_fragclear "netevent hce_squad 13"
 alias hce_getin "netevent hce_squad 14"
 alias hce_getout "netevent hce_squad 15"
 alias hce_takevehicle "netevent hce_squad 16"
+alias hce_repairvehicle "netevent hce_squad 17"
 addkeysection "Halo CE Squad" hce_squad
 addmenukey "Squad: order wheel (hold)" +hce_wheel
 addmenukey "Squad: order wheel, Movement page (hold)" +hce_wheel_move
@@ -57,6 +58,7 @@ addmenukey "Squad: frag and clear" hce_fragclear
 addmenukey "Squad: get in my vehicle" hce_getin
 addmenukey "Squad: get out" hce_getout
 addmenukey "Squad: take that vehicle" hce_takevehicle
+addmenukey "Squad: repair that vehicle" hce_repairvehicle
 
 // the bestiary on a key (Options > Customize Controls > Halo CE Bestiary)
 addkeysection "Halo CE Bestiary" hce_bestiarykeys

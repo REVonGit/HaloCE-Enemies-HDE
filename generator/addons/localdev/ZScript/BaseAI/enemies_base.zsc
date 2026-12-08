@@ -434,7 +434,7 @@ class HaloDoom_EnemyBase : Actor abstract
 		if(hce_enabled) hce_lastMod = mod;      // read by HCE_Die, which runs inside the call below
 		if(hce_enabled) { hce_lastInf = inflictor ? inflictor.GetClassName() : ''; hce_lastWpn = (source && source.player && source.player.ReadyWeapon) ? source.player.ReadyWeapon.GetClassName() : ''; }
 		if(hce_enabled) hce_shotgunHit = mod != 'Melee' && HCE_IsShotgun(inflictor, source);   // (so is this)
-		if(hce_enabled && source && source != self) hce_lastHurter = source;     // HCE_SquadDeath: who killed a Marine
+		if(hce_enabled && source && source != self) hce_lastHurter = source;
 		if(hce_enabled && inflictor && inflictor != source && !HCE_IsBurn(mod) && mod != 'Melee' && mod != 'Explosive')
 		{
 			String icn = inflictor.GetClassName();
@@ -1651,6 +1651,7 @@ class HaloDoom_EnemyBase : Actor abstract
 		if(hce_action != HCE_ACT_KAMIKAZE && HCE_BarrelDanger()) return;
 		HCE_HullOut();
 		if(hce_nadeRunTics > 0) { HCE_NadeRunTick(); return; }
+		if(hce_stuckAwayUntil > level.maptime && HCE_StuckAwayTick()) return;
 		if(!hce_bondLooked) HCE_BondLink();
 		if(hce_button && HCE_ButtonTick()) return;
 		if(hce_wantReload && hce_shotsLeft <= 0 && HCE_ReloadOrderTick()) return;
@@ -1914,8 +1915,9 @@ class HaloDoom_EnemyBase : Actor abstract
 		hce_pursuing = false;
 		HCE_BarrelScan();
 
-		if(HCE_TryLunge(d)) return;
-		if(HCE_InMeleeRange(d) && HCE_TryMelee()) return;
+		bool keepOff = HCE_KeepOff(target) > 0;      // (an Engineer: never into its burst's reach, fists included)
+		if(!keepOff && HCE_TryLunge(d)) return;
+		if(!keepOff && HCE_InMeleeRange(d) && HCE_TryMelee()) return;
 		if(bHCE_Leaps && HCE_TryLeap(d)) return;
 		if(bHCE_Jetpack && HCE_TryJet(d)) return;
 
@@ -1924,8 +1926,8 @@ class HaloDoom_EnemyBase : Actor abstract
 		// (a target in a vehicle gone slow or still, within 640: an Elite or a Brute runs in to board it, HDE-Maps
 		// throwing its driver out once it reaches his seat: the user's "Enemies never board your vehicle")
 		bool board = HCE_Boards() && d < 640 && HCE_TargetRides() && target.vel.xy.Length() < 5;
-		if(board || d > hce_rangeMax || (reach > 0 && d > reach * 0.85)) { moveA = HCE_NavSteer(target.pos) ? hce_navAng : toT; spd = hce_runSpeed; }   // (round what's between, the map's graph)
-		else if((d < hce_rangeMin * 0.5 && hce_rangeMin > 0) || d < HCE_MinRange())
+		if(board || (d > hce_rangeMax && !(keepOff && d < ENGINEER_OFF + 80)) || (reach > 0 && d > reach * 0.85 && !(keepOff && d < ENGINEER_OFF + 80))) { moveA = HCE_NavSteer(target.pos) ? hce_navAng : toT; spd = hce_runSpeed; }   // (round what's between, the map's graph)
+		else if((d < hce_rangeMin * 0.5 && hce_rangeMin > 0) || d < max(HCE_MinRange(), HCE_KeepOff(target)))
 		{
 			// too close: give ground diagonally, only where there is room behind
 			moveA = toT + 180 + 45 * (hce_strafeDir != 0 ? hce_strafeDir : 1);
@@ -4944,6 +4946,16 @@ class HaloDoom_EnemyBase : Actor abstract
 	// Its least distance to fire an explosive weapon at (the user's "NPCs should have a minimum engagment distance when
 	// wielding explosive weapons. If an enemy gets too close, they won't fire"): its blast's reach and some, so a
 	// target that closes in is backed away from (or meleed) and not shot at its feet. 0 for any other gun.
+	// how near a Marine lets a foe come (the user's "the marine's sense of self preservation ... the plasma caster,
+	// and covenant engineers"): an Engineer bursts into Plasma Caster shots when it dies, so he fights one from
+	// ENGINEER_OFF and further, and never closes in to hit it; 0: no such foe (the other races fight as they did)
+	const ENGINEER_OFF = 420;
+	double HCE_KeepOff(Actor t)
+	{
+		if(!t || hce_team != HCE_TEAM_HUMAN || t.health <= 0) return 0;
+		String c = String.Format("%s", t.GetClassName()); c = c.MakeLower();
+		return c.IndexOf("engineer") >= 0 && c.IndexOf("flood") < 0 ? ENGINEER_OFF : 0;
+	}
 	double HCE_MinRange()
 	{
 		if(!HCE_ExplosiveWeapon()) return 0;
@@ -5762,7 +5774,30 @@ class HaloDoom_EnemyBase : Actor abstract
 			HCE_StartPanic();
 			hce_stuckRunUntil = level.maptime + 35 * 4;
 		}
+		// (a Marine stuck: away from his squad and the player, not into them; the user's "the marine's sense of
+		// self preservation")
+		if(hce_team == HCE_TEAM_HUMAN) { hce_stuckAwayUntil = level.maptime + 35 * 3; HCE_StopFireLoop(); hce_shotsLeft = 0; }
 		HCE_Say('Stuck', 1.0, 35 * 2, true);
+	}
+	int hce_stuckAwayUntil;
+	// running off on his own with a grenade stuck to him: away from the friends and players near him (true: this tic
+	// taken), past them all, or straight on where none are near
+	bool HCE_StuckAwayTick()
+	{
+		if(health <= 0 || level.maptime >= hce_stuckAwayUntil) return false;
+		Vector2 push = (0, 0); int n = 0;
+		let it = BlockThingsIterator.Create(self, 640);
+		while(it.Next())
+		{
+			let a = it.thing; if(!a || a == self || a.health <= 0 || !(a.player || (a.bISMONSTER && HCE_IsFriendOf(a)))) continue;
+			Vector2 d = pos.xy - a.pos.xy; double l = d.Length(); if(l < 1) d = AngleToVector(angle); else d /= l;
+			push += d * (640 - min(l, 640)); n++;
+		}
+		double away = n ? VectorAngle(push.x, push.y) : angle;
+		if(!HCE_Move(HCE_PickHeading(away + frandom(-15, 15), away), hce_runSpeed)) return false;
+		A_SetAngle(hce_moveAngle, SPF_INTERPOLATE);
+		HCE_Play(HCE_HasAnim(HCE_A_FLEE) ? HCE_A_FLEE : HCE_A_MOVE_F);
+		return true;
 	}
 	int hce_stuckRunUntil;               // stuck with a plasma grenade: running to the nearest friend until then
 
@@ -6593,7 +6628,21 @@ class HaloDoom_EnemyBase : Actor abstract
 			Actor g = tr.missiles[gi];
 			if(!g || abs(g.pos.x - pos.x) > 320 || abs(g.pos.y - pos.y) > 320) continue;
 			if(!(g is "HaloGrenade_Proj") && !HCE_IsGrenade(g)) continue;
-			if(g.bNOINTERACTION || Distance3D(g) > 320 || hce_nadeSeen.Find(g) != hce_nadeSeen.Size()) continue;
+			if(g.bNOINTERACTION || Distance3D(g) > 320) continue;
+			if(hce_nadeSeen.Find(g) != hce_nadeSeen.Size())
+			{
+				// (one already seen and still lying armed, a Plasma Caster's shot most of all, which sits two seconds
+				// before it bursts: a Marine keeps clear of it rather than walk back into it, the user's "the
+				// marine's sense of self preservation ... the plasma caster")
+				if(hce_team != HCE_TEAM_HUMAN || g.vel.Length() > 2) continue;
+				String sc = String.Format("%s", g.GetClassName()); sc = sc.MakeLower();
+				double keep = sc.IndexOf("caster") >= 0 ? (sc.IndexOf("cluster") >= 0 ? 300 : 260) : danger;
+				vector3 off = level.Vec3Diff(g.pos, pos);
+				if(off.Length() > keep) continue;
+				hce_nadeRunAngle = HCE_OpenHeading(off.xy.Length() > 1 ? atan2(off.y, off.x) : angle + 180);
+				hce_nadeRunTics = 12;
+				return true;
+			}
 			// the breach's own grenade (thrown through the doorway only when the stack is behind the wall): no
 			// scattering from cover for it
 			let gt = HaloDoom_EnemyBase(g.target);
@@ -6612,8 +6661,13 @@ class HaloDoom_EnemyBase : Actor abstract
 				at = g.pos + g.vel * 8;
 				at.z = max(at.z, g.floorz);
 			}
+			// (a Plasma Caster's shot bursts wider than a grenade, its cluster wider still; a Marine looks out for
+			// them: the user's "the marine's sense of self preservation ... the plasma caster")
+			double reach = danger;
+			String gc = String.Format("%s", g.GetClassName()); gc = gc.MakeLower();
+			if(gc.IndexOf("caster") >= 0) reach = gc.IndexOf("cluster") >= 0 ? 300 : 260;
 			double d = level.Vec3Diff(pos, at).Length();
-			if(d > danger && Distance3D(g) > danger) continue;
+			if(d > reach && Distance3D(g) > reach) continue;
 			// noticing it: how deep inside the vision cone it sits
 			double half = clamp(hce_visionFOV, 60, 300) * 0.5;
 			double rel = abs(DeltaAngle(angle, AngleTo(g)));
@@ -6624,7 +6678,10 @@ class HaloDoom_EnemyBase : Actor abstract
 			else if(Distance3D(g) < radius + 48)
 				chance = 0.04;                                      // right at its feet: it may still catch it
 			if(hce_nadeHeard == g && level.maptime < hce_nadeHeardTics) chance = max(chance, 0.5);
-			chance *= 1.0 + max(0, danger - min(d, Distance3D(g))) / danger * 0.5;   // the closer, the more alarming
+			// (a Marine keeps an eye out: a glowing Plasma Caster shot or a grenade he can see at all, half the time
+			// at least a check; one by his feet, a fifth)
+			if(hce_team == HCE_TEAM_HUMAN) chance = max(chance, CheckSight(g, SF_IGNOREVISIBILITY | SF_IGNOREWATERBOUNDARY) ? 0.5 : Distance3D(g) < radius + 96 ? 0.2 : 0);
+			chance *= 1.0 + max(0, reach - min(d, Distance3D(g))) / reach * 0.5;   // the closer, the more alarming
 			if(frandom(0, 1) >= chance) continue;
 			hce_nadeSeen.Push(g);
 			if(hce_nadeSeen.Size() > 16) hce_nadeSeen.Delete(0);
@@ -6662,7 +6719,7 @@ class HaloDoom_EnemyBase : Actor abstract
 		}
 		if(hce_berserk && frandom(0, 1) < 0.7) return false;         // a berserker mostly ignores it
 		if(level.maptime < hce_nadeDodgeUntil) return false;           // still getting up from the last one
-		hce_nadeDodgeUntil = level.maptime + 35 * 3;
+		hce_nadeDodgeUntil = level.maptime + (hce_team == HCE_TEAM_HUMAN ? 35 * 3 / 2 : 35 * 3);   // (a Marine is up sooner)
 		vector3 aw = level.Vec3Diff(at, pos);
 		double esc = HCE_OpenHeading(aw.xy.Length() > 1 ? atan2(aw.y, aw.x) : angle + 180);
 		double rel = DeltaAngle(angle, esc);

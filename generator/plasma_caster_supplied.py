@@ -39,6 +39,24 @@ RES = 512                                # each material's square in the picture
 # the engine's light, which never brightens a texture, the receiver came out black. Each material is brought up by
 # about what those suns do to it in the .blend's own render (the receiver a mid gunmetal, the shell a bright yellow)
 EXPOSURE = {'caster': 3.0, 'caster_shell': 2.0}
+# the shell's colours (the user's "a color scheme similar to the original halo 5 but more bright and saturated"): the
+# supplied shell is gold; its brightness is kept and its colour replaced along this ramp, Halo 5's Plasma Caster's
+# indigo shell going to crimson where it is shaded, brighter and fuller than Halo 5's. (brightness, colour)
+SHELL_RAMP = [(0.0, (8, 3, 20)), (0.25, (120, 14, 60)), (0.5, (165, 26, 120)), (0.72, (112, 38, 215)), (0.9, (78, 62, 255)), (1.0, (112, 98, 255))]
+BODY_LIGHT = (40, 235, 255)      # (the body's yellow light: Halo 5's cyan)
+
+
+def recolour(pic):
+    """the baked picture ('caster' on the left, the gold 'caster_shell' on the right) in the colours above"""
+    from PIL import Image
+    a = np.asarray(pic.convert('RGB'), np.float32) / 255; h = a.shape[1] // 2
+    sh = a[:, h:]; lum = sh @ np.array([0.30, 0.59, 0.11], np.float32)
+    lum = np.clip(lum / 0.80, 0, 1)                      # (the gold's brightest to the top of the ramp)
+    xs = [x for x, _ in SHELL_RAMP]
+    a[:, h:] = np.stack([np.interp(lum, xs, [c[i] / 255 for _, c in SHELL_RAMP]) for i in range(3)], -1)
+    bd = a[:, :h]; yel = np.clip((np.minimum(bd[..., 0], bd[..., 1]) - bd[..., 2]) * 3, 0, 1)[..., None]      # (how yellow)
+    a[:, :h] = bd * (1 - yel) + bd.max(-1, keepdims=True) * np.array(BODY_LIGHT, np.float32) / 255 * yel
+    return Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8))
 
 
 def export(blend, out, names):
@@ -101,6 +119,7 @@ def apply(npz, texdir, gl_npz):
     P, N, UV, T = P[first], N[first], UV[first], inv.reshape(-1)[T]
 
     _, RM, _ = read_iqm(REF); old = RM[0]
+    pic = recolour(pic)
     for td in TEXDIRS: pic.save(os.path.join(td, MAT), optimize=True)
     for f in sorted(glob.glob(os.path.join(PACKS, '*', 'models', '*', '*', '*_w_plasma_caster.iqm'))):
         J, M, A = read_iqm(f); m = M[0]
@@ -115,4 +134,8 @@ def apply(npz, texdir, gl_npz):
 
 if __name__ == '__main__':
     if sys.argv[1] == 'export': export(sys.argv[2], sys.argv[3], sys.argv[4:])
+    elif sys.argv[1] == 'recolour':          # recolour <the gold bake's picture>: only the textures, in the colours above
+        from PIL import Image
+        pic = recolour(Image.open(sys.argv[2]))
+        for td in TEXDIRS: pic.save(os.path.join(td, MAT), optimize=True)
     else: apply(sys.argv[2], sys.argv[3], sys.argv[4])

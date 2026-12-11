@@ -42,8 +42,8 @@ EXPOSURE = {'caster': 3.0, 'caster_shell': 2.0}
 # the shell's colours (the user's "a color scheme similar to the original halo 5 but more bright and saturated"): the
 # supplied shell is gold; its brightness is kept and its colour replaced along this ramp, Halo 5's Plasma Caster's
 # indigo shell going to crimson where it is shaded, brighter and fuller than Halo 5's. (brightness, colour)
-SHELL_RAMP = [(0.0, (8, 3, 20)), (0.25, (120, 14, 60)), (0.5, (165, 26, 120)), (0.72, (112, 38, 215)), (0.9, (78, 62, 255)), (1.0, (112, 98, 255))]
-BODY_LIGHT = (40, 235, 255)      # (the body's yellow light: Halo 5's cyan)
+SHELL_RAMP = [(0.0, (16, 10, 30)), (0.3, (88, 34, 84)), (0.55, (84, 46, 142)), (0.8, (76, 66, 190)), (1.0, (104, 98, 218))]
+BODY_LIGHT = (70, 205, 235)      # (the body's yellow light: Halo 5's cyan)
 
 
 def recolour(pic):

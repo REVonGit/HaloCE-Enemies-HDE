@@ -42,18 +42,35 @@ EXPOSURE = {'caster': 3.0, 'caster_shell': 2.0}
 # the shell's colours (the user's "a color scheme similar to the original halo 5 but more bright and saturated"): the
 # supplied shell is gold; its brightness is kept and its colour replaced along this ramp, Halo 5's Plasma Caster's
 # indigo shell going to crimson where it is shaded, brighter and fuller than Halo 5's. (brightness, colour)
-SHELL_RAMP = [(0.0, (16, 10, 30)), (0.3, (88, 34, 84)), (0.55, (84, 46, 142)), (0.8, (76, 66, 190)), (1.0, (104, 98, 218))]
+SHELL_RAMP = [(0.0, (16, 8, 30)), (0.28, (196, 44, 128)), (0.5, (120, 44, 168)), (0.78, (72, 60, 196)), (1.0, (96, 92, 224))]
 BODY_LIGHT = (70, 205, 235)      # (the body's yellow light: Halo 5's cyan)
+SHINE = 0.8                      # the shell shines as an Elite's armour does (the user's "give it a rendering style similar to
+SHINE_CUBES = (0, 1)             # the elite's armor"): Halo's rank cube maps reflected off it, baked in, as locust_hw.py does
 
 
 def recolour(pic):
-    """the baked picture ('caster' on the left, the gold 'caster_shell' on the right) in the colours above"""
+    """the baked picture ('caster' on the left, the gold 'caster_shell' on the right) in the colours above, the shell
+    with the Elites' shine: the pink where it is shaded, the cube map's reflection over the plates"""
     from PIL import Image
+    sys.path.insert(0, os.path.join(HERE, 'lib'))
+    import texmath
+    from iqm import read_iqm
     a = np.asarray(pic.convert('RGB'), np.float32) / 255; h = a.shape[1] // 2
     sh = a[:, h:]; lum = sh @ np.array([0.30, 0.59, 0.11], np.float32)
     lum = np.clip(lum / 0.80, 0, 1)                      # (the gold's brightest to the top of the ramp)
     xs = [x for x, _ in SHELL_RAMP]
-    a[:, h:] = np.stack([np.interp(lum, xs, [c[i] / 255 for _, c in SHELL_RAMP]) for i in range(3)], -1)
+    rgb = np.stack([np.interp(lum, xs, [c[i] / 255 for _, c in SHELL_RAMP]) for i in range(3)], -1).astype(np.float32)
+    # each texel's normal, off a body's overlay (the gun as it ships), in the gun's own frame: the cube map seen
+    # from its side (x: across it, toward whoever looks at either side; y: along it; z: up)
+    _, RM, _ = read_iqm(REF); m = RM[0]
+    P = np.asarray(m['pos'], np.float64); Vt = np.linalg.svd(P - P.mean(0), full_matrices=False)[2]
+    n = np.asarray(m['nrm'], np.float64) @ Vt.T; n = np.stack([np.abs(n[:, 2]), n[:, 0], n[:, 1]], 1).astype(np.float32)
+    uv = np.asarray(m['uv'], np.float64); tr = np.asarray(m['tris']).reshape(-1, 3); tr = tr[(uv[tr][..., 0] >= 0.5).all(1)]
+    uv2 = np.stack([np.clip(uv[:, 0] * 2 - 1, 0, 0.9999), np.clip(uv[:, 1], 0, 0.9999)], 1)
+    N = texmath.raster_normals([dict(material='s', uv=uv2, nrm=n, tris=tr)], 's', (h, a.shape[0]))
+    faces = [sum(f) / len(SHINE_CUBES) for f in zip(*[[np.asarray(Image.open(os.path.join(HERE, 'assets', 'elite_cubes', '%d_%d.png' % (i, f))).resize((256, 256), Image.BICUBIC), np.float32) / 255 for f in range(6)] for i in SHINE_CUBES])]
+    spec = np.clip(lum * 1.9 - 0.25, 0, 1).astype(np.float32)
+    a[:, h:] = texmath.bake_reflection(rgb, N, spec, faces, SHINE)
     bd = a[:, :h]; yel = np.clip((np.minimum(bd[..., 0], bd[..., 1]) - bd[..., 2]) * 3, 0, 1)[..., None]      # (how yellow)
     a[:, :h] = bd * (1 - yel) + bd.max(-1, keepdims=True) * np.array(BODY_LIGHT, np.float32) / 255 * yel
     return Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8))
@@ -119,8 +136,6 @@ def apply(npz, texdir, gl_npz):
     P, N, UV, T = P[first], N[first], UV[first], inv.reshape(-1)[T]
 
     _, RM, _ = read_iqm(REF); old = RM[0]
-    pic = recolour(pic)
-    for td in TEXDIRS: pic.save(os.path.join(td, MAT), optimize=True)
     for f in sorted(glob.glob(os.path.join(PACKS, '*', 'models', '*', '*', '*_w_plasma_caster.iqm'))):
         J, M, A = read_iqm(f); m = M[0]
         s, Rf, tf = similarity(old['pos'], m['pos'])          # the Marine's old Plasma Caster -> this body's
@@ -130,6 +145,8 @@ def apply(npz, texdir, gl_npz):
         write_iqm(f, J, [dict(name=m['name'], material=MAT, pos=p, nrm=n, uv=UV, bidx=bidx, bw=bw, tris=T)],
                   [dict(name='bind', fps=30.0, loop=True, frames=A['bind'])])
         print(os.path.basename(f), 'scale', round(s, 3), len(T), 'triangles')
+    pic = recolour(pic)                      # (after the overlays: it reads the gun's normals off the Marine's)
+    for td in TEXDIRS: pic.save(os.path.join(td, MAT), optimize=True)
 
 
 if __name__ == '__main__':

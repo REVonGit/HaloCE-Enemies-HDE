@@ -555,7 +555,7 @@ mixin class HCE_SquadCode
 			// it, for its driver's room (the user's "marines don't crowd around a vehicle once all seats are occupied so
 			// the driver has proper clearance"), each on the ring where he stands; those sent to a seat
 			// (HDEMP_MarineBoarding, HDE-Maps') go to it
-			if(p.FindInventory("HDEMP_Riding") && !FindInventory("HDEMP_MarineBoarding") && !hce_formation.escort)      // (its files down his vehicle's sides, when its hull is known: HCE_Formation.EscortSpot)
+			if(HCE_Rides(p) && !HCE_IsBoarding(self) && !hce_formation.escort)      // (its files down his vehicle's sides, when its hull is known: HCE_Formation.EscortSpot)
 			{
 				vector2 off = pos.xy - p.pos.xy; double ol = off.Length();
 				off = ol > 1 ? off / ol : (cos(angle + 180), sin(angle + 180));
@@ -738,7 +738,7 @@ mixin class HCE_SquadCode
 		if(!p || health <= 0) return false;
 		double a0 = p.angle + 180;
 		// (the player in one of HDE-Maps' vehicles: out on the squad's ring round it, never under its wheels)
-		double r0 = p.FindInventory("HDEMP_Riding") ? HCE_VEHICLE_ROOM : 72;
+		double r0 = HCE_Rides(p) ? HCE_VEHICLE_ROOM : 72;
 		for(int r = 0; r < 4; r++)
 			for(int i = 0; i < 8; i++)
 			{
@@ -1722,7 +1722,7 @@ class HCE_Formation : Thinker
 		SpotRaw(m, spot, face);
 		// (never a place in or right by a vehicle's hull: out of it, and a body's width and a step clear)
 		if(!hulls) hulls = HCE_Hulls.Get();
-		if(hulls.Count() > 0 && m && !m.FindInventory("HDEMP_MarineBoarding"))
+		if(hulls.Count() > 0 && m && !HaloDoom_EnemyBase.HCE_IsBoarding(m))
 		{
 			double d; vector2 o; [d, o] = hulls.Depth(spot, m.radius, m.pos.z, m.height, 40, 60);
 			if(d > 0 && (escort ? !Walled(spot + o * d) : Open(spot + o * d))) spot += o * d;

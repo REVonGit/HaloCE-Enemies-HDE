@@ -1480,8 +1480,11 @@ class HaloDoom_EnemyBase : Actor abstract
 		int b;
 		if(e && HCE_WeaponKindOf(e.hce_dropWeapon, b) == HCE_WK_HEAVY) w *= 0.7;
 		if(HCE_ExplosiveWeapon() && HCE_Rides(o)) w *= 0.5;      // (an explosive gun: a vehicle first)
-		let sh = e ? ShieldProcessor(e.FindInventory("ShieldProcessor", true)) : null;
-		if(o.bISMONSTER && o.health < o.SpawnHealth() * 0.35 && (!sh || sh.shields <= 0)) w *= 0.8;
+		if(o.bISMONSTER && o.health < o.SpawnHealth() * 0.35)
+		{
+			let sh = e ? ShieldProcessor(e.FindInventory("ShieldProcessor", true)) : null;
+			if(!sh || sh.shields <= 0) w *= 0.8;
+		}
 		if(bFRIENDLY && hce_team == HCE_TEAM_HUMAN && o.bISMONSTER && o.target && o.target.player)
 			w *= o.target.health < o.target.SpawnHealth() * 0.5 ? 0.45 : 0.6;
 		return w;
@@ -1496,24 +1499,29 @@ class HaloDoom_EnemyBase : Actor abstract
 		if(hce_focusTarget && (hce_focusTarget.health <= 0 || !HCE_IsEnemy(hce_focusTarget))) hce_focusTarget = null;
 		if(hce_focusTarget) { if(target != hce_focusTarget) { bool fresh = !target; target = hce_focusTarget; hce_lastKnown = target.pos; if(fresh) HCE_OnAcquire(); } return; }
 		Actor best = null; double bestScore = 1e9;
-		if(target && target.health > 0 && HCE_IsEnemy(target))
+		// Keep an unseen contact as a search fallback, never as a score to beat.
+		if(hce_canSee && target && target.health > 0 && HCE_IsEnemy(target))
 		{
-			best = target; bestScore = Distance3D(target) * (hce_canSee ? 0.6 : 1.0) * HCE_ThreatWeight(target);
+			best = target; bestScore = Distance3D(target) * 0.6 * HCE_ThreatWeight(target);
 		}
 		for(int i = 0; i < MAXPLAYERS; i++)
 		{
 			if(!playeringame[i] || !players[i].mo) continue;
 			let p = players[i].mo;
-			if(!HCE_IsEnemy(p) || (p.player.cheats & CF_NOTARGET)) continue;
-			double d = Distance3D(p) * HCE_ThreatWeight(p);
+			if(p == best || !HCE_IsEnemy(p) || (p.player.cheats & CF_NOTARGET)) continue;
+			double d = Distance3D(p);
+			if(d > hce_visionDist) continue;
+			d *= HCE_ThreatWeight(p);
 			if(d < bestScore && HCE_SightOf(p, HCE_Alerted() ? 360 : hce_visionFOV)) { best = p; bestScore = d; }
 		}
 		let it = BlockThingsIterator.Create(self, min(hce_visionDist, 2048));
 		while(it.Next())
 		{
 			let o = it.thing;
-			if(!o.bISMONSTER || !HCE_IsEnemy(o)) continue;
-			double d = Distance3D(o) * 1.15 * HCE_ThreatWeight(o);
+			if(!o.bISMONSTER || o == best || !HCE_IsEnemy(o)) continue;
+			double d = Distance3D(o);
+			if(d > hce_visionDist) continue;
+			d *= 1.15 * HCE_ThreatWeight(o);
 			if(d < bestScore && HCE_SightOf(o, HCE_Alerted() ? 360 : hce_visionFOV)) { best = o; bestScore = d; }
 		}
 		if(best && best != target)
@@ -1663,19 +1671,20 @@ class HaloDoom_EnemyBase : Actor abstract
 		if(hce_scavOff == 0) hce_scavOff = random(1, 35);
 		if((level.maptime + hce_scavOff) % 35 == 0) HCE_ScavengeScan();
 
-		if(++hce_scanTimer >= 10) { hce_scanTimer = 0; HCE_ScanTargets(); }
-
+		// Process a lost target before the periodic scan so cleanup cannot be skipped.
 		if(target && (target.health <= 0 || !HCE_IsEnemy(target)))
 		{
 			if(target.health <= 0) HCE_Say(target.player ? 'KillPlayer' : 'Taunt', target.player || HCE_IsJohnson() ? 0.9 : 0.35, 35 * 2);
 			HCE_StopFireLoop();
 			Actor fallen = target.health <= 0 && !target.player ? target : null;
-			target = null;
+			target = null; hce_canSee = false; hce_scanTimer = 0;
 			HCE_ScanTargets();   // next enemy in view, any direction
 			if(target) return;
 			if(fallen) { HCE_StartCorpseShoot(fallen); if(hce_csTics > 0) return; }   // a few more rounds into the body
 			if(HCE_HasAnim(HCE_A_CELEBRATE) && random(0, 3) == 0) { HCE_PlayLocked(HCE_A_CELEBRATE); return; }
 		}
+
+		else if(++hce_scanTimer >= 10) { hce_scanTimer = 0; HCE_ScanTargets(); }
 
 		if(!target)
 		{
@@ -3470,7 +3479,7 @@ class HaloDoom_EnemyBase : Actor abstract
 	{
 		if(bNOGRAVITY || bFLOAT || bTHRUACTORS || hce_ride) return false;
 		if(!hce_hulls) hce_hulls = HCE_Hulls.Get();
-		return hce_hulls.Count() > 0 && !FindInventory("HDEMP_MarineBoarding");
+		return hce_hulls.Count() > 0 && !HCE_IsBoarding(self);
 	}
 	bool HCE_HullStep(vector2 np)
 	{
@@ -4886,10 +4895,17 @@ class HaloDoom_EnemyBase : Actor abstract
 	// looked up by name: none without HDE-Maps) gets a plasma pistol's overcharge (its EMP stops the vehicle) three
 	// times as often, grenades twice as often (a plasma grenade stuck to it), and the explosive weapons' fire before
 	// any target on foot, aimed at it, not at its feet.
+	// The multiplayer pack is optional. Resolve its tokens at runtime.
+	static bool HCE_IsBoarding(Actor o)
+	{
+		Name boardingName = 'HDEMP_MarineBoarding';
+		class<Inventory> token = boardingName;
+		return o && token && o.FindInventory(token);
+	}
 	static bool HCE_Rides(Actor o)
 	{
 		if(!o) return false;
-		class<Inventory> rc = "HDEMP_Riding";
+		Name rideName = 'HDEMP_Riding'; class<Inventory> rc = rideName;
 		return rc && o.FindInventory(rc);
 	}
 	bool HCE_TargetRides() { return HCE_Rides(target); }

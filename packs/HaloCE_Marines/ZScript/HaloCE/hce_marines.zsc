@@ -87,6 +87,7 @@ class HCE_MarineBase : HaloDoom_EnemyBase abstract
 	{
 		if(hce_curAnim == 'None') return;
 		int len = max(1, int(HCE_AnimTics(hce_curAnim) * 30.0 / 35.0));
+		if(hce_curAnim == 'warthog_g:exit') len = 24; // The seat clip is absent from the on-foot timing table.
 		int f = int((level.maptime - hce_animStartTic) * 30.0 / 35.0);
 		SetAnimation(hce_curAnim, -1, hce_curLoop ? f % len : min(f, len - 1), -1, -1, 0, hce_curLoop ? SAF_LOOP : 0);
 	}
@@ -14351,6 +14352,7 @@ class HCE_MarineArmoredBase : HaloDoom_EnemyBase abstract
 	{
 		if(hce_curAnim == 'None') return;
 		int len = max(1, int(HCE_AnimTics(hce_curAnim) * 30.0 / 35.0));
+		if(hce_curAnim == 'warthog_g:exit') len = 24; // The seat clip is absent from the on-foot timing table.
 		int f = int((level.maptime - hce_animStartTic) * 30.0 / 35.0);
 		SetAnimation(hce_curAnim, -1, hce_curLoop ? f % len : min(f, len - 1), -1, -1, 0, hce_curLoop ? SAF_LOOP : 0);
 	}
@@ -23305,6 +23307,7 @@ class HCE_MarineODSTBase : HaloDoom_EnemyBase abstract
 	{
 		if(hce_curAnim == 'None') return;
 		int len = max(1, int(HCE_AnimTics(hce_curAnim) * 30.0 / 35.0));
+		if(hce_curAnim == 'warthog_g:exit') len = 24; // The seat clip is absent from the on-foot timing table.
 		int f = int((level.maptime - hce_animStartTic) * 30.0 / 35.0);
 		SetAnimation(hce_curAnim, -1, hce_curLoop ? f % len : min(f, len - 1), -1, -1, 0, hce_curLoop ? SAF_LOOP : 0);
 	}

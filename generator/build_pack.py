@@ -1967,7 +1967,8 @@ def blood_code(char, meta, mdir):
     """HCE_BloodModel / HCE_BloodHideLimb for a character with blood_kit.py's overlay, and HCE_ResumeAnim"""
     out = ['\toverride void HCE_ResumeAnim()\n\t{\n\t\tif(hce_curAnim == \'None\') return;\n'
            '\t\tint len = max(1, int(HCE_AnimTics(hce_curAnim) * 30.0 / 35.0));\n'
-           '\t\tint f = int((level.maptime - hce_animStartTic) * 30.0 / 35.0);\n'
+           + ("\t\tif(hce_curAnim == 'warthog_g:exit') len = 24; // The seat clip is absent from the on-foot timing table.\n" if char in ('Marine', 'MarineArmored', 'MarineODST') else '')
+           + '\t\tint f = int((level.maptime - hce_animStartTic) * 30.0 / 35.0);\n'
            '\t\tSetAnimation(hce_curAnim, -1, hce_curLoop ? f % len : min(f, len - 1), -1, -1, 0, hce_curLoop ? SAF_LOOP : 0);\n\t}\n']
     b = meta.get('blood')
     if not b: return ''.join(out)

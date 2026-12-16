@@ -10122,6 +10122,32 @@ class HCE_Callouts : Thinker
 // waypoint its next step toward it; kept for the level (the graph doesn't change), so a whole wave heading for one
 // player costs one search.
 // ----------------------------------------------------------------------
+// Optional handoff from HDE-Maps while it publishes nodes in batches.
+// The level thinker owns the data, so no partial graph can cross levels.
+class HCE_NavPublish : Service
+{
+	override int GetInt(String request, String stringArg, int intArg, double doubleArg, Object objectArg, Name nameArg)
+	{
+		if(request != "row") return 0;
+		let node = Actor(objectArg);
+		if(!node || intArg < 0 || intArg >= int(doubleArg)) return 0;
+		let it = ThinkerIterator.Create("HCE_NavGraph", Thinker.STAT_INFO);
+		let g = HCE_NavGraph(it.Next());
+		if(intArg == 0)
+		{
+			if(g && !g.none) return 0;
+			if(g) g.Destroy();
+			g = new("HCE_NavGraph"); g.ChangeStatNum(Thinker.STAT_INFO);
+			g.none = true;
+		}
+		if(!g || !g.none || g.nodes.Size() != intArg) return 0;
+		g.nodes.Push(node); g.nx.Push(node.pos.x); g.ny.Push(node.pos.y); g.nz.Push(node.pos.z);
+		g.ReadLinks(stringArg, intArg, int(doubleArg));
+		if(g.nodes.Size() == int(doubleArg)) g.FinishLinks();
+		return 1;
+	}
+}
+
 class HCE_NavGraph : Thinker
 {
 	Array<Actor> nodes;
@@ -10160,29 +10186,37 @@ class HCE_NavGraph : Thinker
 			if(k < 0 || k >= n || nodes[k]) return;              // not published (an older maps pack)
 			nodes[k] = found[i]; nx[k] = found[i].pos.x; ny[k] = found[i].pos.y; nz[k] = found[i].pos.z;
 		}
-		// the links, turned round
-		Array<int> from, to; Array<double> cost;
-		for(int i = 0; i < n; i++)
+		for(int i = 0; i < n; i++) ReadLinks(nodes[i].GetTag(""), i, n);
+		FinishLinks();
+	}
+
+	// Both the name-based loader and the incremental handoff accept the
+	// same to:cost tags and preserve the same edge and tie-break order.
+	Array<int> loadFrom, loadTo; Array<double> loadCost;
+	void ReadLinks(String t, int i, int n)
+	{
+		if(t.Length() == 0) return;
+		Array<String> ls; t.Split(ls, ",");
+		for(int l = 0; l < ls.Size(); l++)
 		{
-			String t = nodes[i].GetTag("");
-			if(t.Length() == 0) continue;
-			Array<String> ls; t.Split(ls, ",");
-			for(int l = 0; l < ls.Size(); l++)
-			{
-				Array<String> p; ls[l].Split(p, ":");
-				if(p.Size() != 2) continue;
-				int j = p[0].ToInt(); if(j < 0 || j >= n) continue;
-				from.Push(i); to.Push(j); cost.Push(max(1, p[1].ToDouble()));
-			}
+			Array<String> p; ls[l].Split(p, ":");
+			if(p.Size() != 2) continue;
+			int j = p[0].ToInt(); if(j < 0 || j >= n) continue;
+			loadFrom.Push(i); loadTo.Push(j); loadCost.Push(max(1, p[1].ToDouble()));
 		}
-		if(!from.Size()) return;
+	}
+	void FinishLinks()
+	{
+		int n = nodes.Size();
+		if(!loadFrom.Size()) return;
 		for(int i = 0; i < n; i++) { rStart.Push(0); rCount.Push(0); }
-		for(int l = 0; l < to.Size(); l++) rCount[to[l]]++;
+		for(int l = 0; l < loadTo.Size(); l++) rCount[loadTo[l]]++;
 		int acc = 0; for(int i = 0; i < n; i++) { rStart[i] = acc; acc += rCount[i]; rCount[i] = 0; }
-		for(int l = 0; l < to.Size(); l++) { rAdj.Push(0); rCost.Push(0); }
-		for(int l = 0; l < to.Size(); l++) { int j = to[l], at = rStart[j] + rCount[j]++; rAdj[at] = from[l]; rCost[at] = cost[l]; }
+		rAdj.Resize(loadTo.Size()); rCost.Resize(loadTo.Size());
+		for(int l = 0; l < loadTo.Size(); l++) { int j = loadTo[l], at = rStart[j] + rCount[j]++; rAdj[at] = loadFrom[l]; rCost[at] = loadCost[l]; }
 		none = false;
-		if(developer) Console.Printf("Halo CE enemies: the map's waypoint graph, %d waypoints, %d links", n, from.Size());
+		if(developer) Console.Printf("Halo CE enemies: the map's waypoint graph, %d waypoints, %d links", n, loadFrom.Size());
+		loadFrom.Clear(); loadTo.Clear(); loadCost.Clear();
 	}
 
 	vector3 Pos(int i) { return (nx[i], ny[i], nz[i]); }

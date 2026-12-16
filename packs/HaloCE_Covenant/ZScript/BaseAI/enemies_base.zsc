@@ -1151,7 +1151,8 @@ class HaloDoom_EnemyBase : Actor abstract
 	// the next station slot (SA/SD tables: angle and distance round the leader). Null when hce_squads is off or none fits.
 	HaloDoom_EnemyBase HCE_SquadLeader()
 	{
-		if(hce_squadLead && (hce_squadLead.health <= 0 || hce_squadLead.bFRIENDLY != bFRIENDLY)) hce_squadLead = null;
+		if(hce_squadLead && (hce_squadLead.health <= 0 || hce_squadLead.bFRIENDLY != bFRIENDLY
+			|| hce_squadLead.hce_team != hce_team || !HCE_IsFollowerType())) hce_squadLead = null;
 		if(hce_squadLead || !HCE_IsFollowerType() || level.maptime < hce_squadCheck) return hce_squadLead;
 		hce_squadCheck = level.maptime + 35 * 3;
 		CVar cv = CVar.FindCVar("hce_squads");
@@ -1161,16 +1162,12 @@ class HaloDoom_EnemyBase : Actor abstract
 		while(it.Next())
 		{
 			let e = HaloDoom_EnemyBase(it.thing);
-			if(!e || !e.hce_enabled || !e.bHCE_Leader || e.health <= 0 || e.hce_team != hce_team || e.bFRIENDLY || e.hce_squadCount >= 9) continue;
+			if(!e || !e.hce_enabled || !e.bHCE_Leader || e.health <= 0 || e.hce_team != hce_team || e.bFRIENDLY || e.HCE_FreeStation() < 0) continue;
 			double d = Distance3D(e);
 			if(d < bd && CheckSight(e, SF_IGNOREVISIBILITY)) { bd = d; best = e; }
 		}
 		if(!best) return null;
-		hce_squadLead = best;
-		static const double SA[] = { 150, -150, 115, -115, 175, -175, 135, -135, 160 };
-		static const double SD[] = { 72, 72, 104, 104, 130, 130, 160, 160, 185 };
-		int n = best.hce_squadCount++ % 9;          // a leader and up to nine: the Mongol arban of ten
-		hce_slotAng = SA[n]; hce_slotDist = SD[n] + best.radius;
+		HCE_JoinSquad(best);
 		return best;
 	}
 
@@ -2948,12 +2945,37 @@ class HaloDoom_EnemyBase : Actor abstract
 	// Rallying: an Elite (or Brute) leader takes on the leaderless Grunts and Jackals of a fallen leader ("join
 	// me!"), cutting their panic short. HCE_LeaderDied calls it.
 	// ------------------------------------------------------------------
+	// Reuse the exact station vacated by a casualty. A lifetime join count
+	// eventually left every surviving leader "full", even in an empty room.
+	HaloDoom_EnemyBase hce_stations[9];
+	int HCE_FreeStation()
+	{
+		int vacant = -1;
+		hce_squadCount = 0;
+		for(int i = 0; i < 9; i++)
+		{
+			let m = hce_stations[i];
+			if(m && m.health > 0 && m.hce_squadLead == self && m.hce_team == hce_team && m.HCE_IsFollowerType())
+				hce_squadCount++;
+			else
+			{
+				hce_stations[i] = null;
+				if(vacant < 0) vacant = i;
+			}
+		}
+		return vacant;
+	}
+
 	void HCE_JoinSquad(HaloDoom_EnemyBase L)
 	{
 		static const double SA[] = { 150, -150, 115, -115, 175, -175, 135, -135, 160 };
 		static const double SD[] = { 72, 72, 104, 104, 130, 130, 160, 160, 185 };
+		if(!L || L == hce_squadLead || L.health <= 0 || !L.bHCE_Leader || L.hce_team != hce_team || !HCE_IsFollowerType()) return;
+		int n = L.HCE_FreeStation();
+		if(n < 0) return;
 		hce_squadLead = L;
-		int n = L.hce_squadCount++ % 9;
+		L.hce_stations[n] = self;
+		L.hce_squadCount++;
 		hce_slotAng = SA[n]; hce_slotDist = SD[n] + L.radius;
 		hce_squadCheck = level.maptime + 35 * 3;
 	}
@@ -2962,12 +2984,14 @@ class HaloDoom_EnemyBase : Actor abstract
 	// the fallen one's followers within 900, cutting any panic to 30-60 tics, and says JoinMe if it got anyone.
 	static void HCE_Rally(HaloDoom_EnemyBase fallen)
 	{
+		let squads = CVar.FindCVar("hce_squads");
+		if(squads && !squads.GetBool()) return;
 		HaloDoom_EnemyBase best = null; double bd = 1100;
 		let it = BlockThingsIterator.Create(fallen, 1100);
 		while(it.Next())
 		{
 			let e = HaloDoom_EnemyBase(it.thing);
-			if(!e || e == fallen || !e.hce_enabled || e.health <= 0 || !e.bHCE_Leader || e.bFRIENDLY || e.hce_team != fallen.hce_team || e.hce_squadCount >= 9) continue;
+			if(!e || e == fallen || !e.hce_enabled || e.health <= 0 || !e.bHCE_Leader || e.bFRIENDLY || e.hce_team != fallen.hce_team || e.HCE_FreeStation() < 0) continue;
 			double d = e.Distance3D(fallen);
 			if(d < bd) { bd = d; best = e; }
 		}
@@ -2979,7 +3003,13 @@ class HaloDoom_EnemyBase : Actor abstract
 			let e = HaloDoom_EnemyBase(it.thing);
 			if(!e || !e.hce_enabled || e.health <= 0 || !e.HCE_IsFollowerType() || e.hce_team != best.hce_team) continue;
 			if(e.hce_squadLead && e.hce_squadLead != fallen && e.hce_squadLead.health > 0) continue;
+			// Nearby survivors can regroup when they can see the replacement.
+			// Preserve the no-leader panic delay even if a leader outside
+			// the original search radius moves within range.
+			if(!e.hce_squadLead && e.hce_squadCheck > level.maptime && e.hce_action == HCE_ACT_FLEE) continue;
+			if(e.Distance3D(best) > 900 || !e.CheckSight(best, SF_IGNOREVISIBILITY)) continue;
 			e.HCE_JoinSquad(best);
+			if(e.hce_squadLead != best) continue;
 			if(e.hce_action == HCE_ACT_FLEE) e.hce_panicTics = min(e.hce_panicTics, random(30, 60));
 			n++;
 		}
@@ -3990,7 +4020,31 @@ class HaloDoom_EnemyBase : Actor abstract
 	}
 	void HCE_Hover()
 	{
-		if(!hce_flySlot) hce_flySlot = 1 + (int(SpawnPoint.x * 0.37 + SpawnPoint.y * 0.61 + level.maptime * 7 + radius) & 0x7fff) % 5;
+		if(!hce_flySlot)
+		{
+			hce_flySlot = 1 + (int(SpawnPoint.x * 0.37 + SpawnPoint.y * 0.61 + level.maptime * 7 + radius) & 0x7fff) % 5;
+			// Same-tic Sentinel groups used to pick identical directions
+			// and bob in sync. Fill the least occupied nearby layer first.
+			if(HCE_IsSentinel())
+			{
+				int slots[5];
+				for(int k=0; k<5; k++) slots[k]=0;
+				let group = BlockThingsIterator.Create(self, 480);
+				while(group.Next())
+				{
+					let peer = HaloDoom_EnemyBase(group.thing);
+					if(!peer || peer == self || peer.health <= 0 || !peer.bHCE_Flying || !peer.HCE_IsSentinel()
+						|| peer.hce_team != hce_team || peer.bFRIENDLY != bFRIENDLY || peer.Distance3D(self) > 480) continue;
+					if(peer.hce_flySlot >= 1 && peer.hce_flySlot <= 5) slots[peer.hce_flySlot-1]++;
+				}
+				int firstSlot = hce_flySlot - 1;
+				for(int k=1; k<5; k++)
+				{
+					int slot = (firstSlot + k) % 5;
+					if(slots[slot] < slots[hce_flySlot-1]) hce_flySlot = slot + 1;
+				}
+			}
+		}
 		double layer = (hce_flySlot - 3) * 30.0;
 		if(!((level.maptime + hce_flySlot) & 3))
 		{
@@ -4028,7 +4082,18 @@ class HaloDoom_EnemyBase : Actor abstract
 		// three times the height between them, and a flier held at a rock face sank back below its top)
 		bINFLOAT = true;
 		if(hce_flyOver > -1e8) want = max(want, min(ceilingz - height - 8, hce_flyOver + 40));
-		vel.z = clamp((want - pos.z) * 0.08, -3, 3) + sin(level.maptime * 6) * 0.15 + clamp(hce_flyApart.z, -1, 1);
+		double phaseOffset = 0;
+		if(HCE_IsSentinel())
+		{
+			// Use a stable reference when idle instead of adding layer to
+			// the current height on every tick. Don't follow unseen targets.
+			double low = floorz + 4, high = max(low, ceilingz - height - 8);
+			double anchorZ = floorz + hce_flyHeight;
+			if(target && target.health > 0 && hce_canSee) anchorZ = max(anchorZ, target.pos.z + target.height * 0.6);
+			want = clamp(max(anchorZ + layer, hce_flyOver + 40), low, high);
+			phaseOffset = hce_flySlot * 72;
+		}
+		vel.z = clamp((want - pos.z) * 0.08, -3, 3) + sin(level.maptime * 6 + phaseOffset) * 0.15 + clamp(hce_flyApart.z, -1, 1);
 		double al = hce_flyApart.xy.Length();
 		if(al > 0.01)
 		{

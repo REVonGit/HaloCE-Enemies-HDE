@@ -1338,7 +1338,8 @@ class HCE_Formation : Thinker
 		for(int i = roster.Size() - 1; i >= 0; i--)
 		{
 			let m = roster[i];
-			if(!m || m.health <= 0 || !m.HCE_InSquad() || m.hce_squadOrder == HaloDoom_EnemyBase.HCE_ORDER_HOLD) roster.Delete(i);
+			if(!m || m.health <= 0 || !m.HCE_InSquad() || m.hce_betrayed || m.hce_ride
+				|| m.hce_squadOrder == HaloDoom_EnemyBase.HCE_ORDER_HOLD || m.HCE_SquadPlayer() != leader) roster.Delete(i);
 		}
 		FightTick();
 		PostTick();
@@ -1398,15 +1399,30 @@ class HCE_Formation : Thinker
 			if(level.maptime - lastEngaged > 35 * 15) maxStrength = 0;             // a new fight, fresh
 			return;
 		}
-		// contact for one is contact for all: the rest of the squad turns on what the first man engaged
-		Actor foe = null;
-		for(int i = 0; i < roster.Size() && !foe; i++) if(roster[i].target && roster[i].target.health > 0) foe = roster[i].target;
-		if(foe && level.maptime % 17 == 0)
+		// A current sighting takes priority over the first roster entry's
+		// old target. Report the last observed position to nearby squadmates.
+		if(level.maptime % 17 == 0)
+		{
+			HaloDoom_EnemyBase observer = null;
 			for(int i = 0; i < roster.Size(); i++)
 			{
-				let m = roster[i];
-				if(!m.target && m.Distance3D(foe) < 1536) { m.target = foe; m.hce_lastKnown = foe.pos; m.HCE_OnAcquire(); }
+				let witness = roster[i];
+				if(!witness.hce_canSee || !witness.HCE_IsEnemy(witness.target)
+					|| level.maptime - witness.hce_lastSeen > 17) continue;
+				if(!observer || witness.hce_lastSeen > observer.hce_lastSeen) observer = witness;
 			}
+			if(observer)
+			{
+				for(int i = 0; i < roster.Size(); i++)
+				{
+					let m = roster[i];
+					if(m.target || m.Distance3D(observer) > 1024 || !m.HCE_IsEnemy(observer.target)) continue;
+					m.target = observer.target;
+					m.hce_lastKnown = observer.hce_lastKnown;
+					m.HCE_OnAcquire();
+				}
+			}
+		}
 		if(drill == 0)
 		{
 			// react to contact: everyone down and returning fire for two seconds, then the drill

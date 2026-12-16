@@ -546,7 +546,7 @@ mixin class HCE_SquadCode
 				// a new place only when it has really moved: small shifts of the slot don't send him shuffling about
 				hce_formation.Spot(self, hce_fmNewSpot, hce_fmNewFace);      // (fields: the JIT can't take a local vector as an out)
 				// settled short of his place: he stays put until the player has moved on
-				if(hce_fmSettledBy != (0, 0) && ((p.pos.xy - hce_fmSettledBy).Length() > 128 || abs(pos.z - hce_fmSettledZ) > 24)) hce_fmSettledBy = (0, 0);   // (or a lift has carried him on)
+				if(hce_fmSettledBy != (0, 0) && ((p.pos.xy - hce_fmSettledBy).Length() > 128 || abs(pos.z - hce_fmSettledZ) > 24 || abs(p.pos.z-pos.z)>64 || HCE_IsBoarding(self))) hce_fmSettledBy = (0, 0);   // (or a lift has carried him on)
 				if(hce_fmSettledBy == (0, 0) && (hce_formSpot == (0, 0) || (hce_fmNewSpot - hce_formSpot).Length() > (hce_fmWalking ? 8 : 40))) hce_formSpot = hce_fmNewSpot;
 				if(abs(DeltaAngle(hce_fmNewFace, hce_formFace)) > 20 || hce_fmTurning) hce_formFace = hce_fmNewFace;
 				hce_formTics = level.maptime + 6;
@@ -597,7 +597,7 @@ mixin class HCE_SquadCode
 			// blocked by the men round him or by the ground: he settles where he is until the player moves on
 			if(hce_fmWalking) hce_fmStuck = HCE_OnMovingLift() ? 0 : (pos.xy - hce_fmLastPos).Length() < 1.0 ? hce_fmStuck + 1 : max(0, hce_fmStuck - 1);   // riding a lift isn't being stuck
 			hce_fmLastPos = pos.xy;
-			if(hce_fmWalking && !pMoving && (hce_fmStuck > 14 && gd < 110 || (hce_fmStuck > 45 && hce_formation.tight)))      // (settling wherever the crowd held him up is for a passage, where there is nowhere else: in the open, a big squad settled in heaps short of its places, round him on foot as round his vehicle)
+			if(hce_fmWalking && !pMoving && abs(p.pos.z-pos.z)<64 && !HCE_IsBoarding(self) && (hce_fmStuck > 14 && gd < 110 || (hce_fmStuck > 45 && hce_formation.tight)))      // (settling wherever the crowd held him up is for a passage, where there is nowhere else: in the open, a big squad settled in heaps short of its places, round him on foot as round his vehicle)
 			{
 				hce_fmWalking = false; hce_fmHurry = false; hce_formSpot = pos.xy; hce_fmSettledBy = p.pos.xy; hce_fmSettledZ = pos.z;
 			}
@@ -767,6 +767,7 @@ mixin class HCE_SquadCode
 	// the open side, the same sidestep he uses to clear a friend out of his own line (hce_ffStepAng). A player
 	// merely looking at him (to give an order) doesn't move him. To change the reach, edit the 1024.
 	int hce_plFireUntil, hce_plLaneTic;
+	int hce_playerLaneUntil[MAXPLAYERS];
 	bool HCE_PlayerLaneCheck()
 	{
 		if(health <= 0 || !bFRIENDLY || hce_team != HCE_TEAM_HUMAN || hce_betrayed || hce_ffStepTics > 0 || hce_animLock > 0) return false;
@@ -776,17 +777,21 @@ mixin class HCE_SquadCode
 		{
 			if(!playeringame[i] || !players[i].mo || players[i].health <= 0) continue;
 			let p = players[i].mo;
-			if(players[i].cmd.buttons & (BT_ATTACK | BT_ALTATTACK)) hce_plFireUntil = level.maptime + int(35 * 1.5);
-			if(level.maptime > hce_plFireUntil) continue;
+			if(players[i].cmd.buttons & (BT_ATTACK | BT_ALTATTACK)) hce_playerLaneUntil[i] = level.maptime + int(35 * 1.5);
+			if(level.maptime > hce_playerLaneUntil[i]) continue;
 			vector3 eye = p.pos + (0, 0, p.player.viewheight);
 			vector3 rel = level.Vec3Diff(eye, pos + (0, 0, height * 0.5));
 			double along = rel dot (cos(p.angle) * cos(p.pitch), sin(p.angle) * cos(p.pitch), -sin(p.pitch));
 			if(along < radius || along > 1024) continue;
 			vector3 off = rel - (cos(p.angle) * cos(p.pitch), sin(p.angle) * cos(p.pitch), -sin(p.pitch)) * along;
 			if(off.xy.Length() > radius + 12 || abs(off.z) > height * 0.5 + 8) continue;
+			// A shot upstairs or on the other side of a wall should not move the squad.
+			if(HCE_OnMovingLift() || hce_ride || !CheckSight(p,SF_IGNOREVISIBILITY)) continue;
 			// in his lane: step out to the open side, across the line
 			double ta = p.angle;
-			int sd = HCE_Clearance(ta + 90, 96) >= HCE_Clearance(ta - 90, 96) ? 1 : -1;
+			double sideL = HCE_Clearance(ta+90,96), sideR = HCE_Clearance(ta-90,96);
+			if(max(sideL,sideR)<radius+12) continue;
+			int sd = sideL >= sideR ? 1 : -1;
 			hce_ffStepAng = ta + 90 * sd;
 			hce_ffStepTics = random(14, 22);
 			HCE_Say('Cover', 0.2, 35 * 6);
@@ -899,11 +904,11 @@ mixin class HCE_SquadCode
 		bool enemy = aimed && aimed.health > 0 && HCE_IsEnemy(aimed);
 		switch(o)
 		{
-		case 3: hce_holdFire = true; hce_suppressUntil = 0; HCE_StopFireLoop(); hce_shotsLeft = 0; break;
+		case 3: hce_focusTarget = null; hce_holdFire = true; hce_suppressUntil = 0; HCE_StopFireLoop(); hce_shotsLeft = 0; break;
 		case 4: hce_holdFire = false; break;
-		case 5: if(enemy) { hce_holdFire = false; hce_focusTarget = aimed; target = aimed; hce_lastKnown = aimed.pos; hce_action = HCE_ACT_FIGHT; } break;
+		case 5: if(enemy) { hce_suppressUntil = 0; hce_holdFire = false; hce_focusTarget = aimed; target = aimed; hce_lastKnown = aimed.pos; hce_action = HCE_ACT_FIGHT; } break;
 		case 6:
-			hce_holdFire = false; hce_suppressUntil = level.maptime + 35 * 8;
+			hce_focusTarget = null; hce_holdFire = false; hce_suppressUntil = level.maptime + 35 * 8;
 			if(enemy) { target = aimed; hce_lastKnown = aimed.pos; hce_action = HCE_ACT_FIGHT; }
 			break;
 		}
@@ -1107,9 +1112,10 @@ mixin class HCE_SquadCode
 	bool HCE_RegroupTick()
 	{
 		let p = HCE_SquadPlayer();
-		if(!p || p.health <= 0 || Distance2D(p) < 160 || level.maptime > hce_regroupUntil) { hce_squadOrder = HCE_ORDER_FOLLOW; return false; }
+		if(!p || p.health <= 0 || (Distance2D(p)<160 && abs(pos.z-p.pos.z)<64 && CheckSight(p,SF_IGNOREVISIBILITY)) || level.maptime > hce_regroupUntil) { hce_squadOrder = HCE_ORDER_FOLLOW; return false; }
 		if(hce_tpAt > 0) { HCE_Brake(); return true; }                      // about to teleport
-		double d = Distance2D(p);
+		if(HCE_OnMovingLift()) { hce_rgCheckTic=level.maptime+TICRATE; HCE_Brake(); return true; }
+		double d = Distance3D(p);
 		if(hce_rgLastDist > 1e8) hce_rgLastDist = d;                        // the order just came
 		else if(level.maptime >= hce_rgCheckTic)
 		{
@@ -1117,7 +1123,9 @@ mixin class HCE_SquadCode
 			hce_rgLastDist = d; hce_rgCheckTic = level.maptime + int(35 * 1.5);
 		}
 		HCE_StopFireLoop();
-		HCE_Move(AngleTo(p), hce_runSpeed);
+		double dir=AngleTo(p);
+		if((abs(p.pos.z-pos.z)>64 || !CheckSight(p,SF_IGNOREVISIBILITY)) && HCE_NavSteer(p.pos)) dir=hce_navAng;
+		HCE_Move(dir, hce_runSpeed);
 		A_SetAngle(hce_moveAngle, SPF_INTERPOLATE);
 		HCE_PickMoveAnim();
 		return true;
@@ -1374,8 +1382,9 @@ class HCE_Formation : Thinker
 		{
 			// room either side of the leader: a wedge needs ~9 m across, it goes back to file under ~7
 			double w = Room(heading + 90) + Room(heading - 90);
-			if(tight && w > 300) tight = false;
-			else if(!tight && w < 224) tight = true;
+			bool passage = Room(heading)<96 && lv.Length()>0.75;
+			if(tight && w > 300 && !passage) tight = false;
+			else if(!tight && (w < 224 || passage)) tight = true;
 		}
 	}
 
@@ -1417,7 +1426,7 @@ class HCE_Formation : Thinker
 				{
 					let m = roster[i];
 					if(m.target || m.Distance3D(observer) > 1024 || !m.HCE_IsEnemy(observer.target)) continue;
-					m.target = observer.target;
+					m.target = observer.target; m.hce_knownOf = observer.target; m.hce_canSee = false;
 					m.hce_lastKnown = observer.hce_lastKnown;
 					m.HCE_OnAcquire();
 				}

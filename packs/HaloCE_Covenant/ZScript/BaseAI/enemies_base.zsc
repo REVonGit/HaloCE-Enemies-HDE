@@ -162,6 +162,7 @@ class HaloDoom_EnemyBase : Actor abstract
 	int hce_perfSeed, hce_perfStage;
 	void HCE_TickBody()
 	{
+		if(hce_squadCount && (!bHCE_Leader || !HCE_SquadsEnabled())) HCE_DismissFollowers();
 		if(hce_planAt && level.maptime >= hce_planAt) { hce_planAt = 0; if(health > 0 && hce_squadOrder == HCE_ORDER_HOLD) { hce_pathX.Clear(); hce_pathY.Clear(); HCE_PlanPath(pos.xy, hce_holdPos.xy); } }      // (HCE_HoldSpot's turn)
 		super.Tick();
 		if(hce_derezSlot > 0 && !isFrozen()) { HCE_DerezTick(); if(bDestroyed) return; }
@@ -1036,6 +1037,8 @@ class HaloDoom_EnemyBase : Actor abstract
 	{
 		Super.PostBeginPlay();
 		if(!hce_enabled) return;
+		hce_perfSeed=int(abs(pos.x*0.37+pos.y*0.61+level.maptime*7)) & 63;
+		hce_scavOff=1+(hce_perfSeed%35);
 		if(HCE_SimpleShaders()) HCE_PlainShaders();
 		HCE_GunnerSetup();
 		HCE_UnitEngineSound(true);
@@ -1149,9 +1152,22 @@ class HaloDoom_EnemyBase : Actor abstract
 	// Returns this unit's squad leader, dropping a dead or side-switched one. A leaderless follower looks every 3 s for
 	// the nearest living same-team HCE_Leader in sight within 768 units with fewer than nine members, joins it and takes
 	// the next station slot (SA/SD tables: angle and distance round the leader). Null when hce_squads is off or none fits.
+	bool HCE_SquadsEnabled() { return HCE_CVarF('hce_squads',1) > 0; }
+
+	void HCE_DismissFollowers()
+	{
+		for(int i=0; i<9; i++)
+		{
+			let m = hce_stations[i];
+			if(m && m.hce_squadLead == self) { m.hce_squadLead = null; m.hce_squadCheck = 0; }
+			hce_stations[i] = null;
+		}
+		hce_squadCount = 0;
+	}
+
 	HaloDoom_EnemyBase HCE_SquadLeader()
 	{
-		if(hce_squadLead && (hce_squadLead.health <= 0 || hce_squadLead.bFRIENDLY != bFRIENDLY
+		if(hce_squadLead && (!HCE_SquadsEnabled() || !hce_squadLead.bHCE_Leader || hce_squadLead.health <= 0 || hce_squadLead.bFRIENDLY != bFRIENDLY
 			|| hce_squadLead.hce_team != hce_team || !HCE_IsFollowerType())) hce_squadLead = null;
 		if(hce_squadLead || !HCE_IsFollowerType() || level.maptime < hce_squadCheck) return hce_squadLead;
 		hce_squadCheck = level.maptime + 35 * 3;
@@ -1175,16 +1191,20 @@ class HaloDoom_EnemyBase : Actor abstract
 	void HCE_AlertSquad(Actor t)
 	{
 		HaloDoom_EnemyBase L = bHCE_Leader ? self : HCE_SquadLeader();
-		if(!L || !t) return;
+		if(!L || !t || !HCE_SquadsEnabled() || !HCE_IsEnemy(t)) return;
+		// Never let a relayed contact turn into a fresh sighting.
+		if(t != hce_knownOf || (!hce_canSee && level.maptime - hce_lastSeen > TICRATE)) return;
 		let it = BlockThingsIterator.Create(L, 1024);
 		while(it.Next())
 		{
 			let e = HaloDoom_EnemyBase(it.thing);
-			if(!e || e == self || e.health <= 0 || e.target) continue;
+			if(!e || e == self || e.health <= 0 || e.target || e.hce_action == HCE_ACT_FLEE) continue;
 			if(e != L && e.hce_squadLead != L) continue;
+			if(e.Distance3D(L)>1024 || e.hce_team != hce_team || !e.HCE_IsEnemy(t)) continue;
 			e.hce_squadNotified = level.maptime;
 			if(e.hce_sleeping) { e.hce_wakeAt = level.maptime + random(10, 45); continue; }
-			e.target = t; e.hce_lastKnown = t.pos;
+			e.target = t; e.hce_knownOf = t; e.hce_canSee = false;
+			e.hce_lastKnown = hce_lastKnown;
 			e.hce_combatUntil = level.maptime + 35 * 10;      // full awareness: it knows where to look
 			e.HCE_OnAcquire();
 			if(e.InStateSequence(e.CurState, e.ResolveState("Spawn"))) { e.hce_action = HCE_ACT_FIGHT; e.SetStateLabel("See"); }
@@ -1525,7 +1545,7 @@ class HaloDoom_EnemyBase : Actor abstract
 		{
 			bool fresh = target == null;
 			target = best;
-			hce_lastKnown = best.pos;
+			hce_lastKnown = best.pos; hce_canSee = true; hce_knownOf = best; hce_lastSeen = level.maptime;
 			if(fresh) HCE_OnAcquire();
 		}
 	}
@@ -1585,7 +1605,7 @@ class HaloDoom_EnemyBase : Actor abstract
 		if(bHCE_Flying) HCE_Hover();
 		if(HCE_SeekCorpse()) { SetStateLabel("See"); return; }
 		if(HCE_PlayerLaneCheck()) { SetStateLabel("See"); return; }
-		if(!hce_bondLooked) HCE_BondLink();
+		if(!hce_bondLooked && level.maptime>=hce_pairRetry) HCE_BondLink();
 		if(HCE_IdleReload()) return;
 		if(hce_scavOff == 0) hce_scavOff = random(1, 35);
 		if((level.maptime + hce_scavOff) % 35 == 0) { HCE_ScavengeScan(); if(hce_scavItem) { SetStateLabel("See"); return; } }
@@ -1657,7 +1677,7 @@ class HaloDoom_EnemyBase : Actor abstract
 		HCE_HullOut();
 		if(hce_nadeRunTics > 0) { HCE_NadeRunTick(); return; }
 		if(hce_stuckAwayUntil > level.maptime && HCE_StuckAwayTick()) return;
-		if(!hce_bondLooked) HCE_BondLink();
+		if(!hce_bondLooked && level.maptime>=hce_pairRetry) HCE_BondLink();
 		if(hce_button && HCE_ButtonTick()) return;
 		if(hce_wantReload && hce_shotsLeft <= 0 && HCE_ReloadOrderTick()) return;
 		if(hce_liftSec && HCE_LiftTick()) return;
@@ -1757,6 +1777,7 @@ class HaloDoom_EnemyBase : Actor abstract
 			{
 				hce_action = HCE_ACT_COVER;
 				hce_coverTics = 35 * 3;
+				if(bHCE_ShieldStun) { hce_cvState=0; hce_strafeTics=0; }
 			}
 		}
 		if(bHCE_Evades && hce_evadeTics <= 0 && hce_action != HCE_ACT_KAMIKAZE) HCE_TryEvade();
@@ -1768,7 +1789,10 @@ class HaloDoom_EnemyBase : Actor abstract
 	void HCE_GoBerserk(bool roar)
 	{
 		if(hce_action == HCE_ACT_KAMIKAZE || hce_offArmLost) return;   // (the charge is on all fours)
+		if(hce_berserk && hce_action == HCE_ACT_CHARGE) return;
 		hce_berserk = true;
+		hce_cvState = 0; hce_strafeTics = 0;
+		if(roar) { HCE_StopFireLoop(); hce_shotsLeft = 0; hce_chargeTics = 0; }
 		hce_action = HCE_ACT_CHARGE;
 		HCE_Say('Berserk', roar ? 1.0 : 0.6, 35 * 2, roar);
 		if(roar && HCE_HasAnim(HCE_A_BERSERK)) HCE_PlayLocked(HCE_A_BERSERK);
@@ -1782,23 +1806,25 @@ class HaloDoom_EnemyBase : Actor abstract
 	// ------------------------------------------------------------------
 	Actor hce_bondMate;
 	bool hce_raging, hce_bondLooked;
+	int hce_pairRetry;
 
 	// Pairs an unpaired HCE_PairBond Hunter with the nearest unpaired living one of the same team and side within
-	// 512 units; both remember each other. Runs once (hce_bondLooked) from the look and think loops.
+	// 512 units; both remember each other. Unpaired Hunters retry periodically for late spawns.
 	void HCE_BondLink()
 	{
 		hce_bondLooked = true;
-		if(!bHCE_PairBond || hce_bondMate) return;
+		if(!bHCE_PairBond || hce_raging || hce_bondMate) return;
 		HaloDoom_EnemyBase best = null; double bd = 512;
 		let it = BlockThingsIterator.Create(self, 512);
 		while(it.Next())
 		{
 			let e = HaloDoom_EnemyBase(it.thing);
-			if(!e || e == self || !e.bHCE_PairBond || e.hce_bondMate || e.health <= 0 || e.hce_team != hce_team || e.bFRIENDLY != bFRIENDLY) continue;
+			if(!e || e == self || !e.bHCE_PairBond || e.hce_raging || e.hce_bondMate || e.health <= 0 || e.hce_team != hce_team || e.bFRIENDLY != bFRIENDLY) continue;
 			double d = Distance3D(e);
 			if(d < bd) { bd = d; best = e; }
 		}
 		if(best) { hce_bondMate = best; best.hce_bondMate = self; best.hce_bondLooked = true; }
+		else { hce_bondLooked=false; hce_pairRetry=level.maptime+3*TICRATE+(hce_perfSeed & 15); }
 	}
 
 	// The surviving Hunter's rage: targets its brother's killer, runs a third faster, cuts cannon pauses to 60%, melees
@@ -1822,7 +1848,8 @@ class HaloDoom_EnemyBase : Actor abstract
 	void HCE_StartPanic()
 	{
 		if(hce_action == HCE_ACT_KAMIKAZE) return;
-		if(hce_action != HCE_ACT_FLEE) HCE_Say('Panic', 0.9, 35 * 2, true);
+		if(hce_action == HCE_ACT_FLEE) return;
+		HCE_Say('Panic', 0.9, 35 * 2, true);
 		hce_action = HCE_ACT_FLEE;
 		HCE_StopFireLoop();
 		hce_shotsLeft = 0; hce_chargeTics = 0;
@@ -1860,10 +1887,12 @@ class HaloDoom_EnemyBase : Actor abstract
 		while(it.Next())
 		{
 			let e = HaloDoom_EnemyBase(it.thing);
-			if(!e || !e.hce_enabled || e.health <= 0 || e == leader || e.hce_team != L.hce_team) continue;
+			if(!e || !e.hce_enabled || e.health <= 0 || e == leader || e.hce_team != L.hce_team
+				|| e.bFRIENDLY != L.bFRIENDLY || e.Distance3D(L)>768) continue;
+			if(e.hce_squadLead && e.hce_squadLead != L && e.hce_squadLead.health>0) continue;
 			e.HCE_Say('LeaderDead', 0.8, 35 * 3);
 			if(e.hce_kamiChance > 0 && frandom(0, 1) < 0.3 && e.HCE_StartKamikaze()) continue;
-			if(regroup > 0 && (e.hce_squadLead == L || e.HCE_IsFollowerType()))
+			if(regroup > 0 && (e.hce_squadLead == L || (!e.hce_squadLead && e.HCE_IsFollowerType())))
 			{
 				e.hce_squadLead = null;
 				e.hce_squadCheck = level.maptime + regroup;       // no new leader until the squad pulls itself together
@@ -1873,7 +1902,7 @@ class HaloDoom_EnemyBase : Actor abstract
 				e.HCE_StartPanic();
 				if(regroup > 0) e.hce_panicTics = max(e.hce_panicTics, min(regroup, 35 * 12));
 			}
-			if(e.bHCE_PairBond && !e.hce_bondMate && e.GetClass() == leader.GetClass()) e.HCE_BondRage(L);   // an unpaired brother nearby
+
 		}
 	}
 
@@ -2749,7 +2778,7 @@ class HaloDoom_EnemyBase : Actor abstract
 		{
 			double sp = l > 200 ? hce_runSpeed * 0.8 : hce_walkSpeed;
 			double ga = HCE_NavSteer(hce_srGoal) ? hce_navAng : atan2(dv.y, dv.x);
-			if(!HCE_Move(HCE_PickHeading(ga, ga), sp) && hce_stuckTics > 35 * 2) hce_srLook = level.maptime + 20;
+			if(!HCE_Move(HCE_PickHeading(ga, ga), sp) && HCE_BlockedLong()) hce_srLook = level.maptime + 20;
 			A_SetAngle(angle + clamp(DeltaAngle(angle, hce_moveAngle), -hce_turnRate, hce_turnRate), SPF_INTERPOLATE);
 			HCE_PickMoveAnim();
 			return;
@@ -2847,7 +2876,7 @@ class HaloDoom_EnemyBase : Actor abstract
 			HCE_Move(HCE_PickHeading(toI, toI), hce_walkSpeed);
 			A_SetAngle(angle + clamp(DeltaAngle(angle, hce_moveAngle), -hce_turnRate, hce_turnRate), SPF_INTERPOLATE);
 			HCE_PickMoveAnim();
-			if(hce_stuckTics > 35 * 2) hce_invLook = level.maptime;
+			if(HCE_BlockedLong()) hce_invLook = level.maptime;
 			return true;
 		}
 		HCE_Brake();
@@ -2970,7 +2999,7 @@ class HaloDoom_EnemyBase : Actor abstract
 	{
 		static const double SA[] = { 150, -150, 115, -115, 175, -175, 135, -135, 160 };
 		static const double SD[] = { 72, 72, 104, 104, 130, 130, 160, 160, 185 };
-		if(!L || L == hce_squadLead || L.health <= 0 || !L.bHCE_Leader || L.hce_team != hce_team || !HCE_IsFollowerType()) return;
+		if(!L || L.bFRIENDLY != bFRIENDLY || !HCE_SquadsEnabled() || L == hce_squadLead || L.health <= 0 || !L.bHCE_Leader || L.hce_team != hce_team || !HCE_IsFollowerType()) return;
 		int n = L.HCE_FreeStation();
 		if(n < 0) return;
 		hce_squadLead = L;
@@ -3292,7 +3321,9 @@ class HaloDoom_EnemyBase : Actor abstract
 	void HCE_FaceTarget(double mul = 1.0)
 	{
 		if(!target) return;
-		double want = AngleTo(target);
+		bool remembered = !hce_canSee && hce_knownOf == target;
+		Vector3 delta = level.Vec3Diff(pos,hce_lastKnown);
+		double want = remembered ? VectorAngle(delta.x,delta.y) : AngleTo(target);
 		double d = DeltaAngle(angle, want);
 		double rate = hce_turnRate * mul;
 		A_SetAngle(angle + clamp(d, -rate, rate), SPF_INTERPOLATE);
@@ -3301,7 +3332,9 @@ class HaloDoom_EnemyBase : Actor abstract
 		if(bHCE_Flying)
 		{
 			double dz = (target.pos.z + target.height * 0.5) - (pos.z + height * 0.6);
-			A_SetPitch(-atan2(dz, max(1, Distance2D(target))), SPF_INTERPOLATE);
+			if(remembered) dz=delta.z+target.height*0.5-height*0.6;
+			double aimPitch = -atan2(dz,max(1,remembered ? delta.xy.Length() : Distance2D(target)));
+			A_SetPitch(HCE_IsSentinel() ? pitch+clamp(aimPitch-pitch,-6,6) : aimPitch, SPF_INTERPOLATE);
 		}
 		else if(pitch != 0) A_SetPitch(0, SPF_INTERPOLATE);
 	}
@@ -3360,18 +3393,24 @@ class HaloDoom_EnemyBase : Actor abstract
 	vector2 hce_stuckPos;
 	int     hce_stuckTics, hce_unstickTics;
 	double  hce_unstickAngle;
+	int hce_blockedSince, hce_lastMoveTry;
+	bool HCE_BlockedLong() { return hce_blockedSince > 0 && level.maptime-hce_blockedSince >= 2*TICRATE; }
 	// Every 18 tics of trying to move, if the unit covered less than 4 tics' worth of speed it is stuck: picks the
 	// most open of 8 headings round the target direction, forces it for 25 tics and flips the strafe side.
 	void HCE_StuckCheck(double spd)
 	{
+		if(spd<=0.5 || level.maptime-hce_lastMoveTry>8) hce_blockedSince=0;
+		hce_lastMoveTry=level.maptime;
 		if(hce_unstickTics > 0) { hce_unstickTics--; return; }
 		if(spd <= 0.5) { hce_stuckTics = 0; hce_stuckPos = pos.xy; return; }
 		if(++hce_stuckTics < 18) return;
 		hce_stuckTics = 0;
 		bool stuck = (pos.xy - hce_stuckPos).Length() < spd * 4;
 		hce_stuckPos = pos.xy;
-		if(!stuck) return;
-		double toT = target ? AngleTo(target) : angle;
+		if(!stuck || HCE_OnMovingLift()) { hce_blockedSince=0; return; }
+		if(!hce_blockedSince) hce_blockedSince=max(1,level.maptime-17);
+		else if(HCE_BlockedLong()) { hce_navNode=-1; hce_detourTics=0; }
+		double toT = target && hce_canSee ? AngleTo(target) : angle;
 		double best = toT, bc = -1;
 		for(int i = 0; i < 8; i++)
 		{
@@ -4013,7 +4052,7 @@ class HaloDoom_EnemyBase : Actor abstract
 			double r = radius + 24 * k; if(r > dl) break;
 			vector2 q = pos.xy + dir * r;
 			let sq = level.PointInSector(q); if(!sq) continue;
-			double z = sq.floorplane.ZAtPoint(q);
+			double z = max(sq.floorplane.ZAtPoint(q),sq.NextLowestFloorAt(q.x,q.y,pos.z+height+24));
 			if(z > top) top = z;
 		}
 		return top > pos.z - 8 ? top : -1e9;
@@ -4090,10 +4129,18 @@ class HaloDoom_EnemyBase : Actor abstract
 			double low = floorz + 4, high = max(low, ceilingz - height - 8);
 			double anchorZ = floorz + hce_flyHeight;
 			if(target && target.health > 0 && hce_canSee) anchorZ = max(anchorZ, target.pos.z + target.height * 0.6);
-			want = clamp(max(anchorZ + layer, hce_flyOver + 40), low, high);
+			// Compress the formation through low passages instead of clamping all slots to the same ceiling.
+			double stepZ = min(30.,(high-low)/4);
+			anchorZ=clamp(anchorZ,low+2*stepZ,high-2*stepZ);
+			want = clamp(max(anchorZ+(hce_flySlot-3)*stepZ,hce_flyOver+8),low,high);
 			phaseOffset = hce_flySlot * 72;
 		}
 		vel.z = clamp((want - pos.z) * 0.08, -3, 3) + sin(level.maptime * 6 + phaseOffset) * 0.15 + clamp(hce_flyApart.z, -1, 1);
+		if(HCE_IsSentinel())
+		{
+			if(pos.z+height >= ceilingz-3) vel.z=min(vel.z,-0.6);
+			if(pos.z <= floorz+2 && ceilingz-floorz > height+6) vel.z=max(vel.z,0.6);
+		}
 		double al = hce_flyApart.xy.Length();
 		if(al > 0.01)
 		{
@@ -4446,11 +4493,13 @@ class HaloDoom_EnemyBase : Actor abstract
 			moveA = toT + 80 * (hce_strafeDir != 0 ? hce_strafeDir : 1); spd = hce_runSpeed * 0.8;
 			return true;
 		}
+		if(!HCE_SquadsEnabled()) return false;
 		if(bHCE_Leader && !hce_lance && HCE_TacticsOn()) HCE_Lance.Get(self);
 		HaloDoom_EnemyBase L = bHCE_Leader ? self : HCE_SquadLeader();
 		if(!L || L.health <= 0) return false;
 		let ln = L.hce_lance;
-		if(!ln || ln.phase == HCE_Lance.PH_NONE || !ln.target) return false;
+		if(!ln || ln.phase == HCE_Lance.PH_NONE || !ln.target || ln.target != target
+			|| !L.hce_canSee || L.hce_knownOf != ln.target) return false;
 		double ang = L.AngleTo(ln.target);
 		vector2 fw = AngleToVector(ang, 1), side = AngleToVector(ang + 90, 1);
 		double mid = (hce_rangeMin + hce_rangeMax) * 0.5;
@@ -4490,6 +4539,12 @@ class HaloDoom_EnemyBase : Actor abstract
 			if(!HCE_Toward(spot, moveA, spd, 256)) spd = 0;
 			return true;
 		case HCE_ROLE_SHIELD:
+			// Leave the front slot while the wrist shield is down.
+			if(bHCE_FrontShield && hce_frontShieldHP<=0)
+			{
+				spot = L.pos.xy - fw*64 + side*(hce_strafeDir*56);
+				break;
+			}
 			// the shield wall, shoulder to shoulder ahead of the leader, toward the enemy
 			spot = L.pos.xy + fw * 110 + side * ((i - (n - 1) * 0.5) * 46);
 			break;
@@ -5791,10 +5846,11 @@ class HaloDoom_EnemyBase : Actor abstract
 
 	// Says the voice line 'HCE/<voice>/<ev>' with the given chance, unless this actor's voice cooldown is running (force
 	// ignores it). Group callouts (HCE_GroupCallout) go through HCE_Callouts so one speaker says it for the group.
+	Name hce_recentLine; int hce_repeatAfter;
 	virtual void HCE_Say(Name ev, double chance = 1.0, int cooldown = 70, bool force = false)
 	{
 		if(hce_voice == 'None' || hce_voice == '') return;
-		if(!force && level.maptime < hce_voiceTics) return;
+		if(!force && (level.maptime < hce_voiceTics || (ev == hce_recentLine && level.maptime < hce_repeatAfter))) return;
 		if(frandom(0, 1) > chance) return;
 		if(HCE_GroupCallout(ev)) { HCE_Callouts.Claim(self, ev, cooldown, force); return; }
 		HCE_SayNow(ev, cooldown, force);
@@ -5806,6 +5862,7 @@ class HaloDoom_EnemyBase : Actor abstract
 	{
 		if(health <= 0 && ev != 'Death' && ev != 'DeathHard') return;
 		if(HCE_CVarF('hce_debugvoice', 0) > 0) Console.Printf("HCEVOICE t%d %s %s", level.maptime, GetClassName(), ev);
+		hce_recentLine=ev; hce_repeatAfter=level.maptime+6*TICRATE;
 		String snd = String.Format("HCE/%s/%s", hce_voice, ev);
 		A_StartSound(snd, CHAN_VOICE, force ? 0 : CHANF_NOSTOP, 1.0, 0.6);   // dialogue carries further than ATTN_NORM
 		hce_voiceTics = level.maptime + max(cooldown, 35);
@@ -9154,26 +9211,28 @@ class HCE_Lance : Thinker
 	override void Tick()
 	{
 		if(!leader || leader.health <= 0) { Destroy(); return; }
+		if(!leader.HCE_SquadsEnabled() || !leader.HCE_TacticsOn() || !leader.bHCE_Leader)
+		{
+			leader.hce_lance = null; Destroy(); return;
+		}
 		int t = level.maptime;
-		if(t % 17 == 0)
+		if((t + leader.hce_perfSeed) % 17 == 0)
 		{
 			for(int k = members.Size() - 1; k >= 0; k--)
-				if(!members[k] || members[k].health <= 0 || members[k].hce_squadLead != leader) members.Delete(k);
+				if(!members[k] || members[k].health <= 0 || members[k].hce_squadLead != leader || members[k].Distance3D(leader)>1024) members.Delete(k);
 			let it = BlockThingsIterator.Create(leader, 1024);
 			while(it.Next())
 			{
 				let e = HaloDoom_EnemyBase(it.thing);
-				if(e && e != leader && e.health > 0 && e.hce_squadLead == leader && members.Find(e) == members.Size()) members.Push(e);
+				if(e && e != leader && e.health > 0 && e.hce_squadLead == leader && e.Distance3D(leader)<=1024 && members.Find(e) == members.Size()) members.Push(e);
 			}
 			shields = 0;
 			for(int k = 0; k < members.Size(); k++) if(members[k].HCE_Role() == HaloDoom_EnemyBase.HCE_ROLE_SHIELD) shields++;
 		}
 		target = leader.target;
-		if(!target || target.health <= 0 || !members.Size())
-		{
-			if(phase != PH_NONE && (!target || t - leader.hce_lastSeen > 35 * 8)) phase = PH_NONE;
-			if(!target || target.health <= 0) return;          // (a dead target was massed fire on for up to 8 s)
-		}
+		if(!target || !members.Size() || !leader.HCE_IsEnemy(target) || leader.hce_knownOf != target
+			|| t - leader.hce_lastSeen > 8*TICRATE) { phase = PH_NONE; return; }
+		if(!leader.hce_canSee) return;
 		if(phase == PH_NONE)
 		{
 			if(!members.Size() || t - leader.hce_lastSeen > 35) return;
@@ -9185,7 +9244,12 @@ class HCE_Lance : Thinker
 			for(int k = 0; k < members.Size(); k++)
 			{
 				let e = members[k];
-				if(e.target != target && e.Distance3D(target) < 1536) { e.target = target; e.hce_lastKnown = target.pos; }
+				if(!e || e.health<=0 || e.hce_squadLead != leader || e.target == target || !e.HCE_IsEnemy(target)) continue;
+				if(e.hce_sleeping || e.hce_action == HCE_ACT_FLEE || e.hce_focusTarget) continue;
+				if(e.target && e.HCE_IsEnemy(e.target) && (e.hce_canSee || t-e.hce_lastSeen < 2*TICRATE)) continue;
+				if(e.Distance3D(leader)>1024 || (e.pos-leader.hce_lastKnown).Length()>=1536) continue;
+				e.target = target; e.hce_knownOf = target; e.hce_canSee = false;
+				e.hce_lastKnown = leader.hce_lastKnown;
 			}
 		double td = leader.Distance2D(target);
 		bool closing = td < lastTD - 2;

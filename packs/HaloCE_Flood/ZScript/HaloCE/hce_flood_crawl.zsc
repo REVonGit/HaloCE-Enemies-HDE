@@ -33,7 +33,7 @@ mixin class HCE_FloodCrawler
 		if(hce_crawl == 0)
 		{
 			HCE_Think();
-			if(health > 0 && level.maptime >= hce_crawlNext) HCE_CrawlTry();
+			if(health > 0 && hce_action != HCE_ACT_FEED && !hce_feedTarget && level.maptime >= hce_crawlNext) HCE_CrawlTry();
 			return;
 		}
 		hce_crawlTics++;

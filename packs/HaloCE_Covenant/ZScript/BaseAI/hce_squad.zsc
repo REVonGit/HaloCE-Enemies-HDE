@@ -876,6 +876,7 @@ mixin class HCE_SquadCode
 	// False: nothing to trade. To change the thanks / scorn thresholds, edit the gain >= 6 and >= -3.
 	bool HCE_TradeWith(Actor user)
 	{
+		if(!HCE_WEAPON_PICKUPS) return false;
 		let pw = user.player.ReadyWeapon;
 		if(!pw || hce_dropWeapon == 'None' || hce_projectile == 'None') return false;
 		Name pc = pw.GetClassName();
@@ -1032,7 +1033,7 @@ mixin class HCE_SquadCode
 	Actor hce_weldFor; int hce_weldTics, hce_weldPhase; vector3 hce_weldAt;
 	const VEH_FIX = 0.6;
 	static Service HCE_VehService() { return ServiceIterator.Find("HDEMP_VehicleService").Next(); }
-	bool HCE_HasFlamer() { String w = String.Format("%s", hce_dropWeapon); return w ~== "Halo_Flamethrower"; }
+	bool HCE_HasFlamer() { return hce_dropWeapon == 'Halo_Flamethrower'; }
 	bool HCE_WeldOrder(Actor veh)
 	{
 		if(!veh || !HCE_InSquad() || health <= 0 || hce_betrayed || !HCE_HasFlamer()) return false;

@@ -5,6 +5,33 @@ The generator lives in the HDE repository (`/home/claude/repos/HaloCE-Enemies-HD
 (`out/`, `factions/`, `voices/`, `addons/digsite|master`, `standalone/out/`, `sketchfab/`, `third_party/`, `*.blend`)
 is gitignored.
 
+## Keeping standalone AI in sync
+
+With the two checkouts side by side, run these commands from HaloCE-Enemies-HDE.
+The first checks for differences. The second refreshes the shared scripts, so review local edits first.
+
+```powershell
+python -B devtools/sync_standalone_ai.py --check
+python -B devtools/sync_standalone_ai.py --write
+```
+
+Use `--standalone PATH` for another checkout. The check exits with a nonzero status on drift.
+It builds the standalone API from the shipped enemy and squad sources, applies the same
+conversions as the faction generator, and checks the Gorgon, Locust and projectile scripts.
+It also checks server defaults and menu settings, including the standalone projectile
+multiplier and loot controls. Differences in settings require manual review.
+The script leaves the standalone projectiles, particle library, loot and skulls in place.
+Keep the three local shot templates in `generator/standalone/` synchronized with their
+standalone ZScript classes. If a walker changes, review its shared logic and custom shots together.
+
+`HCE_Drops` records the carried gun for aim limits, combat roles, Flood forms and Marine gear.
+Keep that name even when a player cannot equip the gun. Standalone sets `HCE_WEAPON_PICKUPS`
+to zero and uses its loot director. A related mod defining a matching class must never enable
+Halo weapon trades or item drops by accident.
+
+Run the `fixture` and `standalone` cases in the sibling HDE-Maps `tools/enemylab` directory
+after syncing. The tests switch weapons during play to catch stale classifications.
+
 ## Machine paths
 `hce_env` holds every `HCE_*` path (maps, caches, uploads, engine). `usercustomize.py` in the user site-packages loads it
 into every Python process with `setdefault`, so an exported variable still wins. The generator's own defaults are

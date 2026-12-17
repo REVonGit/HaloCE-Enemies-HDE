@@ -2,24 +2,51 @@
 	// of its kind (HCE_HostForm), holding the gun it dropped if that still lies by the body; a fallen Flood combat form
 	// is reanimated as it was (HCE_Revive). Out of a fight any body within 512 units; in one, only a body nearer than
 	// the target and within 384. One infection form to a body (hce_feedBy).
+	// Claims expire on lost progress. A nearby crawler can then try a different route.
+	Actor hce_skipBody;
+	int hce_skipUntil, hce_progressUntil, hce_approachUntil;
+	double hce_bestGap;
+
+	void HCE_ReleaseMeal(bool skip)
+	{
+		let c = HaloDoom_EnemyBase(hce_feedTarget);
+		if(c && c.hce_feedBy == self) c.hce_feedBy = null;
+		if(skip) { hce_skipBody = c; hce_skipUntil = level.maptime + 5*TICRATE; }
+		hce_feedTarget = null;
+		if(hce_action == HCE_ACT_FEED) hce_action = HCE_ACT_IDLE;
+		hce_actionTics = 0;
+	}
+
+	bool HCE_MealVisible(HaloDoom_EnemyBase c, bool touching)
+	{
+		double dz = abs(c.pos.z-pos.z);
+		if(dz > (touching ? max(8.,MaxStepHeight) : max(32.,MaxStepHeight*2))) return false;
+		return CheckSight(c, SF_IGNOREVISIBILITY);
+	}
+
 	override bool HCE_SeekCorpse()
 	{
-		if(++hce_actionTics < 20) return false;
+		if(hce_feedTarget) HCE_ReleaseMeal(false);
+		if(hce_latchHost || hce_crawl || ++hce_actionTics < 20) return false;
+		if(level.maptime >= hce_skipUntil) hce_skipBody = null;
 		hce_actionTics = 0;
 		let it = BlockThingsIterator.Create(self, 512);
-		Actor best = null; double bd = 1e9;
+		Actor best = null; double bd = 513;
 		while(it.Next())
 		{
 			let c = HaloDoom_EnemyBase(it.thing);
-			if(!c || !c.bCORPSE || !c.hce_enabled || c.hce_gibbed) continue;
+			if(!c || c == hce_skipBody || !c.bCORPSE || c.health > 0 || !c.hce_enabled || c.hce_gibbed || c.hce_derezSlot > 0) continue;
 			if(c.hce_feedBy && c.hce_feedBy != self && c.hce_feedBy.health > 0) continue;
 			if(!HCE_CanInfect(c)) continue;
 			double d = Distance2D(c);
-			if(d < bd) { bd = d; best = c; }
+			if(d <= 512 && d < bd && HCE_MealVisible(c, false)) { bd = d; best = c; }
 		}
 		if(!best) return false;
 		if(target && target.health > 0 && (bd > 384 || bd > Distance2D(target))) return false;   // the fight comes first
 		hce_feedTarget = best;
+		hce_bestGap = bd;
+		hce_progressUntil = level.maptime + 2*TICRATE;
+		hce_approachUntil = level.maptime + 8*TICRATE;
 		HaloDoom_EnemyBase(best).hce_feedBy = self;
 		hce_action = HCE_ACT_FEED;
 		return true;
@@ -51,7 +78,7 @@
 	// The combat form a host becomes: its kind's Flood form carrying the host's gun if one does (and gun is set to the
 	// dropped pickup by the body, taken with it), else its kind's unarmed form. To change who becomes what, edit the
 	// lists: first match on the gun wins, the last entry is the unarmed fallback
-	Name HCE_HostForm(HaloDoom_EnemyBase c, out Actor gun)
+	Name HCE_HostForm(HaloDoom_EnemyBase c, out Actor gun, bool live = false)
 	{
 		String ODST = "HCE_FloodcombatOdstAssaultRifle HCE_FloodcombatOdstShotgun HCE_FloodcombatOdstSniperRifle HCE_FloodcombatHumanArmoredPistol HCE_FloodcombatHumanArmoredRocketLauncher HCE_FloodcombatHumanArmoredUnarmed";
 		String ARMORED = "HCE_FloodcombatHumanArmoredAssaultRifle HCE_FloodcombatHumanArmoredPistol HCE_FloodcombatHumanArmoredRocketLauncher HCE_FloodcombatHumanArmoredShotgun HCE_FloodcombatHumanArmoredSniperRifle HCE_FloodcombatHumanArmoredUnarmed";
@@ -79,7 +106,7 @@
 			while(it.Next())
 				if(it.thing != c && c.Distance2D(it.thing) < 64 && HCE_GroundWeaponClass(it.thing) == w) { gun = it.thing; break; }
 		}
-		Name wn = gun ? w : 'None';
+		Name wn = gun || live ? w : 'None';           // (a living host still has its gun in hand)
 		if(cn.IndexOf("Engineer") >= 0) return 'HCE_FloodBomber';
 		if(cn.IndexOf("Draeth") >= 0) return HCE_PickForm(DRAETH, wn);
 		if(c.hce_type == 2) return HCE_PickForm(GRUNT, wn);
@@ -108,13 +135,23 @@
 	override void HCE_Feed()
 	{
 		let c = HaloDoom_EnemyBase(hce_feedTarget);
-		if(!c || !c.bCORPSE || c.hce_gibbed) { hce_action = HCE_ACT_IDLE; hce_feedTarget = null; return; }
-		if(Distance2D(c) > radius + c.radius + 4)
+		if(!c || c.hce_feedBy != self || !c.bCORPSE || c.health > 0 || c.hce_gibbed || c.hce_derezSlot > 0)
+		{ HCE_ReleaseMeal(false); return; }
+		double gap = Distance2D(c);
+		if(gap > radius + c.radius + 4)
 		{
-			HCE_Move(AngleTo(c), hce_runSpeed);
+			if(gap < hce_bestGap - 6) { hce_bestGap = gap; hce_progressUntil = level.maptime + 2*TICRATE; }
+			if(level.maptime >= min(hce_progressUntil, hce_approachUntil)
+				|| (level.maptime % 12 == 0 && !HCE_MealVisible(c, false))) { HCE_ReleaseMeal(true); return; }
+			double dir = AngleTo(c);
+			HCE_Move(HCE_PickHeading(dir,dir), hce_runSpeed);
 			A_SetAngle(AngleTo(c), SPF_INTERPOLATE);
 			HCE_Play(HCE_A_MOVE_F);
 			return;
+		}
+		if(hce_curAnimKind != HCE_A_FEED || hce_reviveTics <= 1)
+		{
+			if(!HCE_MealVisible(c, true) || !HCE_CanInfect(c)) { HCE_ReleaseMeal(true); return; }
 		}
 		if(hce_curAnimKind != HCE_A_FEED) { HCE_Play(HCE_A_FEED, true, true); hce_leapState = 0; hce_reviveTics = 35 * 3; return; }
 		if(--hce_reviveTics > 0) return;
@@ -141,11 +178,13 @@
 				f.angle = c.angle;
 				let fe = HaloDoom_EnemyBase(f);
 				if(fe && gun && fe.hce_dropWeapon == c.hce_dropWeapon) gun.Destroy();     // it took the gun up
+				else if(fe && gun && fe.HCE_LoadoutIndex(c.hce_dropWeapon) >= 0) { fe.HCE_EquipGun(c.hce_dropWeapon); gun.Destroy(); }   // (no form of its own with it: in its hand all the same)
 				if(fe && fe.HCE_HasAnim(HCE_A_RESURRECT_F)) fe.HCE_PlayLocked(HCE_A_RESURRECT_F);
 				f.SetStateLabel("See");
 			}
-			c.Destroy();
+			if(f) { c.Destroy(); Destroy(); return; }
 		}
-		Destroy();
+		// A missing optional variant should leave both actors intact.
+		HCE_ReleaseMeal(true);
 	}
 	override Sound HCE_PopSound() { return "HCE/FloodInfection/Pop"; }

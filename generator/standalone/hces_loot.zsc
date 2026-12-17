@@ -83,7 +83,7 @@ class HCES_LootHandler : EventHandler
 
 		int drops = 0, maxDrops = 1 + tier;
 		// weapons first: they're rare, and a fight is easier once the player has the right gun
-		if(CV('hces_loot_weapons', 1) > 0 && TryWeapon(m, p, tier)) drops++;
+		if(TryWeapon(m, p, tier)) drops++;
 		while(points >= 1.5 && drops < maxDrops)
 		{
 			if(!DropSupply(m, p, tier)) break;
@@ -134,12 +134,12 @@ class HCES_LootHandler : EventHandler
 		class<Inventory> c = (class<Inventory>)(Cls(wn));
 		if(!c) return true;              // not in this game: treat as owned
 		class<Inventory> r = (class<Inventory>)(Actor.GetReplacement(c));
-		return p.FindInventory(c, true) || (r && p.FindInventory(r, true));
+		return p.FindInventory(c, true) || (r && r != c && p.FindInventory(r, true));
 	}
 
 	bool TryWeapon(HCES_EnemyBase m, PlayerPawn p, int tier)
 	{
-		if(weaponCooldown > 0) return false;
+		if(weaponCooldown > 0 || CV('hces_loot_weapons', 1) <= 0) return false;
 		int fam = Family(m);
 		if(tier >= 4) fam = F_BOSS;
 		Name want = 'None';
@@ -185,7 +185,10 @@ class HCES_LootHandler : EventHandler
 		if(frandom[HCESLoot](0, 1) >= base + 0.06 * (pity[slot] - 1)) return false;
 		pity[slot] = 0;
 		weaponCooldown = 35 * 20;
-		m.A_DropItem(Cls(want));
+		// Time only actual weapons dropped here. A mod can replace a gun
+		// with a non-weapon actor that handles its own pickup or lifetime.
+		let gun = Weapon(m.A_DropItem(Cls(want)));
+		if(gun && !gun.Owner && gun.bDROPPED) HCE_DropTimer.Start(gun);
 		return true;
 	}
 

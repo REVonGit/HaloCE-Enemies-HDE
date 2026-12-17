@@ -19,12 +19,31 @@ To map another HDE class, add it to CLASS_MAP (and give hces_lib.zsc the HCES_ c
 ported code needs goes in SPRITES / MODELS.
 """
 import os, re, shutil, sys, zipfile
-from PIL import Image
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 HDE = os.environ.get('HCE_HDE_PK3', os.path.join(HERE, 'HDE_LocalDEV.pk3'))   # HaloDoom Evolved Local_DEV: its pk3 or unpacked folder
-API = os.environ.get('HCE_API') or next((p for p in (os.path.join(HERE, 'api', 'enemies_base.zsc'),
-    os.path.join(HERE, 'addons', 'localdev', 'ZScript', 'BaseAI', 'enemies_base.zsc')) if os.path.exists(p)), None)
+
+
+# The localdev mirror may be incomplete in a fresh checkout. An API that
+# includes the squad mixin needs both files from the same revision.
+def default_api():
+    for folder in (os.path.join(HERE, 'api'),
+                   os.path.join(HERE, 'addons', 'localdev', 'ZScript', 'BaseAI'),
+                   os.path.join(HERE, '..', 'packs', 'HaloCE_Covenant', 'ZScript', 'BaseAI')):
+        source = os.path.join(folder, 'enemies_base.zsc')
+        if not os.path.isfile(source):
+            continue
+        if os.path.isfile(os.path.join(folder, 'hce_squad.zsc')):
+            return source
+        # Older, single-file API versions have no dependency on a mixin.
+        with open(source, encoding='utf-8') as stream:
+            if 'ZScript/BaseAI/hce_squad.zsc' not in stream.read():
+                return source
+    return None
+
+
+API = os.environ.get('HCE_API') or default_api()
 FACTIONS = os.environ.get('HCE_FACTIONS', os.path.join(HERE, 'factions'))
 DIGSITE = os.environ.get('HCE_DIG_PACK', os.path.join(HERE, 'addons', 'digsite'))
 OUTDIR = os.environ.get('HCE_SA_OUT', os.path.join(HERE, 'standalone', 'out'))
@@ -149,13 +168,13 @@ def wordmap(text, mapping):
 
 def api_text():
     """the API source with its #include lines (hce_squad.zsc, beside it) pasted in: one file for hces_api.zsc"""
-    t = open(API).read()
-    return re.sub(r'^#include "ZScript/BaseAI/(\w+\.zsc)"\n', lambda m: open(os.path.join(os.path.dirname(API), m.group(1))).read(), t, flags=re.M)
+    t = open(API, encoding="utf-8").read()
+    return re.sub(r'^#include "ZScript/BaseAI/(\w+\.zsc)"\n', lambda m: open(os.path.join(os.path.dirname(API), m.group(1)), encoding="utf-8").read(), t, flags=re.M)
 
 
 def convert_text(t):
     """a ZScript or text lump from the regular packs made standalone: HDE-only mixins and the HDE-based hard-light
-    classes cut out, CLASS_MAP applied, HDE pickups dropped (DROP_TO_NONE) or mapped (DROP_MAP), HDE sound names
+    classes cut out, CLASS_MAP applied, physical drops disabled (DROP_TO_NONE) or mapped (DROP_MAP), HDE sound names
     prefixed HCES/"""
     t = re.sub(r'\tmixin HCE_(Dig)?NerfMixin;\n', '', t)     # HDE-only hook; HCES projectiles keep their fire-time damage
     t = re.sub(r'\tmixin HCE_(Dig)?Lite(Plasma|PlasmaSmoke|Arcs);\n', '', t)   # HDE's plasma effects thinned out; HCES bolts are light already
@@ -165,9 +184,103 @@ def convert_text(t):
     # the regular core's hard-light bolt classes are built on HDE's Scattershot bolt: dropped here (hces_lib has its own)
     t = re.sub(r'(?s)\n// Forerunner hard light \(the Sentinel Knights.*?\nclass HCE_HardlightViolet : HCE_Hardlight\n\{.*?\n\}\n', '\n', t)
     t = wordmap(t, CLASS_MAP)
-    t = re.sub(r'"(' + '|'.join(DROP_MAP) + r')"', lambda m: '"None"' if DROP_TO_NONE else f'"{DROP_MAP[m.group(1)]}"', t)
+    if DROP_TO_NONE:
+        # HCE_Drops also records the weapon an NPC is holding. Keep that
+        # name for targeting, gun limits, Flood hosts, kit and squad roles.
+        # Standalone supplies Doom items via HCES_LootHandler. Remove only
+        # physical pickups, never quoted names used in tactical comparisons.
+        t = t.replace('const HCE_WEAPON_PICKUPS = 1;', 'const HCE_WEAPON_PICKUPS = 0;')
+        t = re.sub(r'(\.HCE_Drops\s+"[^"]+"\s*,\s*)"[^"]+"', r'\1"None"', t)
+        t = re.sub(r'(\.HCE_ArmWeapon\s+|HCE_LimbReplacement\(int limb\)[^\n"]*return )"[^"]+"',
+                   r'\1"None"', t)
+    else:
+        t = re.sub(r'"(' + '|'.join(DROP_MAP) + r')"', lambda m: f'"{DROP_MAP[m.group(1)]}"', t)
     t = re.sub(r'(?<!HCES/)\b(Halo|Shield)/', r'HCES/\1/', t)          # HDE sound names -> our copies
     return t
+
+
+def standalone_api(text):
+    """The raw build and the script-only refresh share the same API conversion."""
+    text = convert_text(text)
+    # Standalone fires beams in the bolts themselves. Keep the welder optional.
+    text = re.sub(r'\t\t// \(the beams: the Light Rifle.*?\n\t\t\}\n(?=\t\tstatic const Name HDE\[\])',
+                  "\t\t// (the beams: the Standalone's Light Rifle and Binary Rifle bolts draw their own, hces_mpfx.zsc)\n",
+                  text, flags=re.S)
+    if 'LSR_BinaryRifle(' in text:
+        raise ValueError("Check standalone beam handling")
+    return text.replace('let em = Spawn("WeldingParticleEmitter",',
+                        "Name wn = 'WeldingParticleEmitter'; class<Actor> wc = wn; let em = !wc ? null : Spawn(wc,")
+
+
+def standalone_effects():
+    """Reuse the standalone edition's own particle library and textures when present."""
+    sibling = Path(HERE).parents[1] / 'HaloCE-Enemies-Standalone/packs/HaloCE_Standalone_Covenant'
+    source = os.environ.get('HCE_SA_CORE')
+    core = Path(source) if source else sibling
+    if not source and not (core / 'ZScript/HaloCE/hces_mpfx.zsc').is_file():
+        return None
+    for name in ('ZScript/HaloCE/hces_mpfx.zsc', 'ZScript/HaloCE/hces_lib.zsc',
+                 'ZScript/HaloCE/hce_projectiles.zsc', 'sprites/H4SPA0.png'):
+        if not (core / name).is_file():
+            raise FileNotFoundError(core / name)
+    if not any((core / 'graphics/hcesmp').glob('*.png')):
+        raise FileNotFoundError(core / 'graphics/hcesmp')
+    return core
+
+
+def copy_effects(core, dst):
+    dst = Path(dst)
+    for name in ('ZScript/HaloCE/hces_mpfx.zsc', 'sprites/H4SPA0.png'):
+        (dst / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(core / name, dst / name)
+    out = dst / 'graphics/hcesmp'
+    out.mkdir(parents=True, exist_ok=True)
+    for source in sorted((core / 'graphics/hcesmp').glob('*.png')):
+        shutil.copyfile(source, out / source.name)
+
+
+def standalone_script(name, source, effects=None):
+    """Retain common AI, including walker ranks, around standalone-only shots."""
+    text = convert_text(source)
+    if name == 'hce_flood_crawl.zsc':
+        return re.sub(r'^\t\tHCES_SlowProjectile\.Speed_MPS 104;[^\n]*\n', '', text, flags=re.M)
+    templates = Path(HERE) / 'standalone'
+    if name == 'hce_projectiles.zsc':
+        if 'class HCE_BallistaNeedle :' in text:
+            start = text.index('class HCE_BallistaNeedle :')
+            end = text.index('\n}', text.index('class HCE_Needle :', start)) + 2
+            shots = (templates / 'ballista.zs').read_text(encoding='utf-8')
+            text = text[:start] + shots.rstrip() + text[end:]
+        # The two HDE beam actors need LSR_BinaryRifle. In standalone the
+        # bolts use the local particle library or ordinary hard-light shots.
+        text = re.sub(r"\n// the Binary Rifle's beam for an enemy.*?\nclass HCE_MPBinaryCore :[^\n]*\n\{.*?\n\}\n",
+                      '', text, flags=re.S)
+        if 'LSR_BinaryRifle' in text:
+            raise ValueError('Check the HDE-only projectile classes')
+        if effects:
+            local = (effects / 'ZScript/HaloCE/hce_projectiles.zsc').read_text(encoding='utf-8')
+            for bolt in ('HCE_BinaryRifleBolt', 'HCE_LightRifleBolt'):
+                marker = 'class ' + bolt + ' :'
+                if marker not in text:
+                    continue
+                end = text.index('\n}', text.index(marker))
+                start = local.index(marker)
+                body = local[start:local.index('\n}', start)]
+                tick = re.search(r'\n(?:\t//[^\n]*\n)*\toverride void Tick\(\)\n\t\{.*?\n\t\}', body, re.S)
+                tick = tick.group(0) if tick else ''
+                if 'HCES_MP.Beam(' not in tick or 'override void Tick()' not in tick:
+                    raise ValueError('Check the standalone beam implementation for ' + bolt)
+                text = text[:end] + tick + text[end:]
+    elif name in ('hce_gorgon.zsc', 'hce_locust.zsc'):
+        walker, last = ('Gorgon', 'GorgonSplinter') if name == 'hce_gorgon.zsc' else ('Locust', 'LocustShrapnel')
+        start = text.index('\n}', text.index('class HCE_' + walker + 'Ultra :')) + 2
+        end = text.index('\n}', text.index('class HCE_' + last + ' :', start)) + 2
+        shots = (templates / (walker.lower() + '_shots.zs')).read_text(encoding='utf-8')
+        if not effects:
+            # The minimal standalone library predates the particle effects.
+            shots = re.sub(r'^\t\tHCES_PlasmaBolt\.(?:Head|Smoke) .*\n', '', shots, flags=re.M)
+        text = text[:start] + '\n\n' + shots.rstrip() + text[end:]
+    return text
 
 
 def class_tree(texts):
@@ -197,10 +310,11 @@ class Sounds:
         """parse sndinfo.txt in z into self.defs {name: ('file' | 'random' | 'alias', refs)} and self.extra"""
         self.z = z
         self.names = {n.lower(): n for n in z.namelist()}
-        self.base = {}
+        self.base, self.ambiguous = {}, set()
         for n in z.namelist():
             b = os.path.splitext(n.split('/')[-1])[0].lower()
-            if n.lower().startswith('sounds/'): self.base.setdefault(b, n)
+            if n.lower().startswith('sounds/') and self.base.setdefault(b, n) != n:
+                self.ambiguous.add(b)
         self.defs, self.extra = {}, {}
         src = z.read(next(n for n in z.namelist() if n.lower() == 'sndinfo.txt')).decode('utf-8', 'replace')
         src = re.sub(r'/\*.*?\*/', '', src, flags=re.S)
@@ -232,6 +346,10 @@ class Sounds:
             k = name.lower()
             if k in done: return True
             d = self.defs.get(k)
+            # A random group may name a bare sound with no alias, e.g.
+            # MA5B_LOW4. Only resolve an exact, unambiguous file stem.
+            if not d and k in self.base and k not in self.ambiguous:
+                d = ('file', [self.base[k]])
             if not d: missing.append(name); return False
             done.add(k)
             kind, refs = d
@@ -276,7 +394,16 @@ def standalone_defaults(t):
     return re.sub(r'(server float hce_nerf_projectiles = )[\d.]+;', r'\g<1>0.3;', t)
 
 
-def copytree_text(src, dst):
+def standalone_menu(text):
+    """Keep shared AI, gore and performance settings, with Doom's loot controls."""
+    text = re.sub(HDE_ONLY_MENU, '', text)
+    text = re.sub(r'\tSlider "[^"]+", "hce_humanweapons",[^\n]*\n(?:\tStaticText [^\n]*\n){2}', '', text)
+    return text.replace('\tOption "Drop weapons", "hce_dropweapons", "OnOff"',
+                        '\tSlider "Loot amount", "hces_loot", 0, 2, 0.1, 1\n'
+                        '\tOption "Drop Doom weapons", "hces_loot_weapons", "OnOff"')
+
+
+def copytree_text(src, dst, effects=None):
     """copy a pack source tree and convert its text lumps in place (ZScript, the def lumps, cvarinfo with the
     standalone defaults, menudef minus the HDE-only options)"""
     shutil.copytree(src, dst, ignore=shutil.ignore_patterns('.loudened.json'))
@@ -285,12 +412,13 @@ def copytree_text(src, dst):
             p = os.path.join(root, f)
             low = f.lower()
             if low.endswith(('.zsc', '.txt')) or low.split('.')[0] in ('modeldef', 'gldefs', 'sndinfo', 'mapinfo', 'cvarinfo'):
-                t = convert_text(open(p, errors='replace').read())
+                value = Path(p).read_text(encoding='utf-8', errors='replace')
+                t = standalone_script(low, value, effects) if low.endswith('.zsc') else convert_text(value)
                 if low.startswith('cvarinfo'): t = standalone_defaults(t)
-                open(p, 'w').write(t)
+                Path(p).write_text(t, encoding='utf-8')
             elif low.startswith('menudef'):                 # HaloDoom Evolved's options mean nothing without HDE
-                t = open(p).read()
-                open(p, 'w').write(re.sub(HDE_ONLY_MENU, '', t))
+                t = Path(p).read_text(encoding='utf-8')
+                Path(p).write_text(standalone_menu(t), encoding='utf-8')
 
 
 # menu lines for options that only work with HaloDoom Evolved (its weapon presets)
@@ -320,10 +448,14 @@ def build():
     """build every standalone tree and pk3 (OUTDIR wiped first): each source pack copied and converted, the core
     given the API, the lib, loot and skulls, HDE's models and sprites and the skull options; every pack its MODELDEF /
     GLDEFS entries; then the HDE sounds the code and lumps name are resolved and copied into the core; then zipped"""
+    effects = standalone_effects()
+    if effects and (effects.resolve() == Path(OUTDIR).resolve() or Path(OUTDIR).resolve() in effects.resolve().parents):
+        raise ValueError('Standalone effects source must be outside the build output')
     if os.path.exists(OUTDIR): shutil.rmtree(OUTDIR)
     os.makedirs(OUTDIR)
     z = DirZip(HDE) if os.path.isdir(HDE) else zipfile.ZipFile(HDE)
-    lib = open(LIB).read()
+    library = effects / 'ZScript/HaloCE/hces_lib.zsc' if effects else Path(LIB)
+    lib = library.read_text(encoding='utf-8')
     lib_par = class_tree([lib])
     sources = {k: os.path.join(FACTIONS, k) for k in ('core', 'covenant', 'flood', 'sentinels', 'marines')}
     sources['digsite'] = DIGSITE
@@ -331,13 +463,15 @@ def build():
     for key, src in sources.items():
         if not os.path.isdir(src): print('skip (not built):', src); continue
         dst = os.path.join(OUTDIR, key)
-        copytree_text(src, dst)
+        copytree_text(src, dst, effects)
         zs_dir = os.path.join(dst, 'ZScript', 'HaloCE')
-        texts = [open(os.path.join(r, f)).read() for r, _, fs in os.walk(dst) for f in fs if f.endswith('.zsc')]
+        texts = [(Path(r) / f).read_text(encoding='utf-8') for r, _, fs in os.walk(dst) for f in fs if f.endswith('.zsc')]
         if key == 'core':
-            api = convert_text(api_text())
-            open(os.path.join(zs_dir, 'hces_api.zsc'), 'w').write(api)
-            shutil.copy(LIB, os.path.join(zs_dir, 'hces_lib.zsc'))
+            api = standalone_api(api_text())
+            (Path(zs_dir) / 'hces_api.zsc').write_text(api, encoding='utf-8')
+            shutil.copy(library, os.path.join(zs_dir, 'hces_lib.zsc'))
+            if effects:
+                copy_effects(effects, dst)
             shutil.copy(LOOT, os.path.join(zs_dir, 'hces_loot.zsc'))
             shutil.copy(SKULLS, os.path.join(zs_dir, 'hces_skulls.zsc'))
             mi = open(os.path.join(dst, 'mapinfo.txt')).read()
@@ -366,6 +500,9 @@ def build():
             if os.path.exists(hx): os.remove(hx)
             zt = re.sub(r'(#include "ZScript/HaloCE/hce_projectiles.zsc")',
                         '#include "ZScript/HaloCE/hces_api.zsc"\n#include "ZScript/HaloCE/hces_lib.zsc"\n#include "ZScript/HaloCE/hces_loot.zsc"\n#include "ZScript/HaloCE/hces_skulls.zsc"\n\\1', zt)
+            if effects:
+                include = '#include "ZScript/HaloCE/hces_lib.zsc"'
+                zt = zt.replace(include, include + '\n#include "ZScript/HaloCE/hces_mpfx.zsc"')
             open(os.path.join(dst, 'zscript.txt'), 'w').write(zt)
             texts += [api, lib, open(SKULLS).read()]
             # assets: models, sprites
@@ -384,7 +521,7 @@ def build():
             open(os.path.join(dst, 'CREDITS_STANDALONE.txt'), 'w').write(CREDITS)
             print('core: models', len(MODELS), 'sprites', n_spr)
         # per-pack model / light entries for HCES-derived classes
-        own = [open(os.path.join(r, f)).read() for r, _, fs in os.walk(zs_dir) for f in fs if f.endswith('.zsc')]
+        own = [(Path(r) / f).read_text(encoding='utf-8') for r, _, fs in os.walk(zs_dir) for f in fs if f.endswith('.zsc')]
         md, gl = model_and_light_defs(own, lib_par)
         if md: open(os.path.join(dst, f'modeldef.hces_{key}'), 'w').write(f'// standalone: projectile models ({key})\n' + '\n'.join(md))
         if gl: open(os.path.join(dst, f'gldefs.hces_{key}'), 'w').write(f'// standalone: projectile lights ({key})\n' + '\n'.join(gl))

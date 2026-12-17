@@ -823,6 +823,9 @@ class HaloDoom_EnemyBase : Actor abstract
 	Name   hce_specialProj;
 	int    hce_specialCount;
 	// Halo-style drops: the weapon in hand (HDE pickup class) and leftover grenades
+	// The gun's name describes its combat role independently of loot.
+	// Standalone disables physical Halo pickups in build_standalone.py.
+	const HCE_WEAPON_PICKUPS = 1;
 	Name   hce_dropWeapon, hce_dropGrenade;
 	Name   hce_armWeapon;               // a gun it is built with but never drops (a Hunter's arm cannon): HDE's weapon presets weigh it
 	Name   hce_voice;
@@ -1036,7 +1039,10 @@ class HaloDoom_EnemyBase : Actor abstract
 	override void PostBeginPlay()
 	{
 		Super.PostBeginPlay();
-		if(!hce_enabled) return;
+		// A released infection form can burst from its See action before
+		// PostBeginPlay. Scaling that corpse restores a positive hit point
+		// and prevents the body timer from ever collecting it.
+		if(!hce_enabled || bDestroyed || health <= 0 || bCORPSE) return;
 		hce_perfSeed=int(abs(pos.x*0.37+pos.y*0.61+level.maptime*7)) & 63;
 		hce_scavOff=1+(hce_perfSeed%35);
 		if(HCE_SimpleShaders()) HCE_PlainShaders();
@@ -1455,10 +1461,10 @@ class HaloDoom_EnemyBase : Actor abstract
 		return r;
 	}
 
-	bool HCE_SightOf(Actor other, double fov)
+	bool HCE_SightOf(Actor other, double fov, double d = -1)
 	{
 		if(!other) return false;
-		double d = Distance3D(other);
+		if(d < 0) d = Distance3D(other);
 		if(d > HCE_SeeingRange(other)) return false;
 		if(fov < 360)
 		{
@@ -1494,8 +1500,7 @@ class HaloDoom_EnemyBase : Actor abstract
 		double w = 1.0;
 		if(o == hce_hurtBy && level.maptime - hce_hurtTic < 35 * 3) w *= 0.5;
 		let e = HaloDoom_EnemyBase(o);
-		int b;
-		if(e && HCE_WeaponKindOf(e.hce_dropWeapon, b) == HCE_WK_HEAVY) w *= 0.7;
+		if(e && e.HCE_CarriedKind() == HCE_WK_HEAVY) w *= 0.7;
 		if(HCE_ExplosiveWeapon() && HCE_Rides(o)) w *= 0.5;      // (an explosive gun: a vehicle first)
 		if(o.bISMONSTER && o.health < o.SpawnHealth() * 0.35)
 		{
@@ -1528,8 +1533,8 @@ class HaloDoom_EnemyBase : Actor abstract
 			if(p == best || !HCE_IsEnemy(p) || (p.player.cheats & CF_NOTARGET)) continue;
 			double d = Distance3D(p);
 			if(d > hce_visionDist) continue;
-			d *= HCE_ThreatWeight(p);
-			if(d < bestScore && HCE_SightOf(p, HCE_Alerted() ? 360 : hce_visionFOV)) { best = p; bestScore = d; }
+			double score = d * (HCE_ThreatWeight(p));
+			if(score < bestScore && HCE_SightOf(p, HCE_Alerted() ? 360 : hce_visionFOV, d)) { best = p; bestScore = score; }
 		}
 		let it = BlockThingsIterator.Create(self, min(hce_visionDist, 2048));
 		while(it.Next())
@@ -1538,8 +1543,8 @@ class HaloDoom_EnemyBase : Actor abstract
 			if(!o.bISMONSTER || o == best || !HCE_IsEnemy(o)) continue;
 			double d = Distance3D(o);
 			if(d > hce_visionDist) continue;
-			d *= 1.15 * HCE_ThreatWeight(o);
-			if(d < bestScore && HCE_SightOf(o, HCE_Alerted() ? 360 : hce_visionFOV)) { best = o; bestScore = d; }
+			double score = d * (1.15 * HCE_ThreatWeight(o));
+			if(score < bestScore && HCE_SightOf(o, HCE_Alerted() ? 360 : hce_visionFOV, d)) { best = o; bestScore = score; }
 		}
 		if(best && best != target)
 		{
@@ -2658,7 +2663,7 @@ class HaloDoom_EnemyBase : Actor abstract
 	static bool HCE_IsSniperActor(Actor a)
 	{
 		let e = HaloDoom_EnemyBase(a);
-		if(e) { int b; return HCE_WeaponKindOf(e.hce_dropWeapon, b) == HCE_WK_LONG && e.hce_type == 1; }
+		if(e) return e.hce_type == 1 && e.HCE_CarriedKind() == HCE_WK_LONG;
 		if(a && a.player && a.player.ReadyWeapon)
 		{
 			String wn = a.player.ReadyWeapon.GetClassName();
@@ -2895,7 +2900,7 @@ class HaloDoom_EnemyBase : Actor abstract
 	bool hce_pcMoving;
 	vector3 hce_pcGoal;
 
-	bool HCE_IsSniper() { int b; return hce_type == 1 && !bFRIENDLY && HCE_WeaponKindOf(hce_dropWeapon, b) == HCE_WK_LONG; }
+	bool HCE_IsSniper() { return hce_type == 1 && !bFRIENDLY && HCE_CarriedKind() == HCE_WK_LONG; }
 
 	// Finds a new sniper perch: samples rings of 192/320/448 units round the unit, keeps spots 384 to ~hce_rangeMax
 	// from the target that are walkable, free and have a line of fire, scoring height gain x2 plus distance.
@@ -4472,8 +4477,7 @@ class HaloDoom_EnemyBase : Actor abstract
 		if(bHCE_Leader || hce_type == 0) return HCE_ROLE_SHOCK;
 		if(bHCE_Flying) return HCE_ROLE_SKIRMISH;
 		if(bHCE_FrontShield && hce_frontShieldHP > 0) return HCE_ROLE_SHIELD;
-		int b;
-		int k = HCE_WeaponKindOf(hce_dropWeapon, b);
+		int k = HCE_CarriedKind();
 		if(k == HCE_WK_HEAVY) return HCE_ROLE_HEAVY;
 		if(k == HCE_WK_LONG && hce_type == 1) return HCE_ROLE_SKIRMISH;
 		return HCE_ROLE_LINE;
@@ -4986,28 +4990,51 @@ class HaloDoom_EnemyBase : Actor abstract
 		return e && e.hce_enabled && e.hce_team == hce_team && !HCE_IsEnemy(a);
 	}
 
-	// True when the projectile's class name has an explosive key (rockets, Hydra, grenades, stickies, fuel rods, Plasma
-	// Casters, charged plasma). To add one, edit key[].
-	bool HCE_ExplosiveWeapon()
+	// A weapon swap can change either name independently. Cache only
+	// classifications, never distances, ammo, sight or target state.
+	transient Name hce_classifiedShot, hce_classifiedDrop;
+	transient int hce_blastRange, hce_shortRange, hce_dropKind;
+	transient bool hce_shotKnown, hce_dropKnown;
+
+	int HCE_CarriedKind()
+	{
+		if(!hce_dropKnown || hce_classifiedDrop != hce_dropWeapon)
+		{
+			int base;
+			hce_dropKind = HCE_WeaponKindOf(hce_dropWeapon, base);
+			hce_classifiedDrop = hce_dropWeapon;
+			hce_dropKnown = true;
+		}
+		return hce_dropKind;
+	}
+
+	// Classify once per projectile name. A positive minimum range also
+	// marks an explosive weapon for vehicle targeting and blast safety.
+	void HCE_ClassifyShot()
 	{
 		String p = String.Format("%s", hce_projectile);
 		p = p.MakeLower();
-		static const String key[] = { "rocket", "hydra", "grenade", "40mm", "stickydet", "fuelrod", "plasmacaster", "chargedplasma", "mortar" };
-		for(int i = 0; i < key.Size(); i++) if(p.IndexOf(key[i]) >= 0) return true;
-		return false;
+		hce_classifiedShot = hce_projectile;
+		hce_shotKnown = true;
+		if(p.IndexOf("rocket") >= 0 || p.IndexOf("hydra") >= 0 || p.IndexOf("fuelrod") >= 0 || p.IndexOf("mortar") >= 0) hce_blastRange = 320;
+		else if(p.IndexOf("chargedplasma") >= 0) hce_blastRange = 150;
+		else if(p.IndexOf("grenade") >= 0 || p.IndexOf("40mm") >= 0 || p.IndexOf("stickydet") >= 0 || p.IndexOf("plasmacaster") >= 0) hce_blastRange = 256;
+		else hce_blastRange = 0;
+
+		if(p.IndexOf("shotgunpellet") >= 0 || p.IndexOf("buckshot") >= 0) hce_shortRange = 560;
+		else if(p.IndexOf("scattershot") >= 0) hce_shortRange = 640;
+		else if(p.IndexOf("flame") >= 0) hce_shortRange = 420;
+		else hce_shortRange = 0;
 	}
+	bool HCE_ExplosiveWeapon() { return HCE_MinRange() > 0; }
 
 	// Its greatest distance to fire a short-ranged gun at (the user's "Maximum range for short-range guns"): shotguns
 	// past their spread, the flamethrower past its flames' reach, are not fired from across the map; the shooter
 	// closes in first. 0 for any other gun.
 	double HCE_ShortReach()
 	{
-		String p = String.Format("%s", hce_projectile);
-		p = p.MakeLower();
-		if(p.IndexOf("shotgunpellet") >= 0 || p.IndexOf("buckshot") >= 0) return 560;
-		if(p.IndexOf("scattershot") >= 0) return 640;
-		if(p.IndexOf("flame") >= 0) return 420;
-		return 0;
+		if(!hce_shotKnown || hce_classifiedShot != hce_projectile) HCE_ClassifyShot();
+		return hce_shortRange;
 	}
 	double HCE_Reach() { double r = HCE_ShortReach(); return r > 0 ? min(hce_maxRange, r) : hce_maxRange; }
 
@@ -5094,12 +5121,8 @@ class HaloDoom_EnemyBase : Actor abstract
 	}
 	double HCE_MinRange()
 	{
-		if(!HCE_ExplosiveWeapon()) return 0;
-		String p = String.Format("%s", hce_projectile);
-		p = p.MakeLower();
-		if(p.IndexOf("rocket") >= 0 || p.IndexOf("hydra") >= 0 || p.IndexOf("fuelrod") >= 0 || p.IndexOf("mortar") >= 0) return 320;
-		if(p.IndexOf("chargedplasma") >= 0) return 150;
-		return 256;                     // grenades, the 40mm, stickies, Plasma Casters
+		if(!hce_shotKnown || hce_classifiedShot != hce_projectile) HCE_ClassifyShot();
+		return hce_blastRange;
 	}
 
 	// a friend within r of a spot (a grenade's landing point)
@@ -8198,7 +8221,7 @@ class HaloDoom_EnemyBase : Actor abstract
 	// True when HDE's weapon preset lets this gun exist (or presets are off / no resolver). 'None' is always allowed.
 	static bool HCE_PresetAllows(Name w)
 	{
-		if(w == 'None' || w == '' || !HCE_PresetsOn()) return true;
+		if(!HCE_WEAPON_PICKUPS || w == 'None' || w == '' || !HCE_PresetsOn()) return true;
 		let r = HCE_SharedResolver();
 		return !r || r.WeaponAllowed(w);
 	}
@@ -8299,7 +8322,7 @@ class HaloDoom_EnemyBase : Actor abstract
 	// the weapon class an actor on the ground gives (a weapon lying in the map, an HDE drop), or 'None'
 	Name HCE_GroundWeaponClass(Actor a)
 	{
-		if(!a) return 'None';
+		if(!HCE_WEAPON_PICKUPS || !a) return 'None';
 		let w = Weapon(a);
 		if(w) return w.Owner ? 'None' : a.GetClassName();
 		if(!hce_resolverTried) { hce_resolverTried = true; hce_resolver = HCE_SharedResolver(); }
@@ -8428,7 +8451,7 @@ class HaloDoom_EnemyBase : Actor abstract
 	{
 		HCE_HealthScan();
 		if(hce_scavItem) return;
-		if(!HCE_HasLoadouts() || level.maptime < hce_scavCooldown || hce_projectile == 'None' || hce_dropWeapon == 'None'
+		if(!HCE_WEAPON_PICKUPS || !HCE_HasLoadouts() || level.maptime < hce_scavCooldown || hce_projectile == 'None' || hce_dropWeapon == 'None'
 			|| hce_berserk || hce_sleeping || bHCE_Flying || bFRIENDLY != (hce_team == HCE_TEAM_HUMAN) || hce_betrayed) return;
 		if(hce_action != HCE_ACT_IDLE && hce_action != HCE_ACT_FOLLOW && hce_action != HCE_ACT_FIGHT && hce_action != HCE_ACT_SEARCH) return;
 		if(target && hce_canSee && Distance3D(target) < 640) return;          // not with an enemy in its face
@@ -8573,6 +8596,7 @@ class HaloDoom_EnemyBase : Actor abstract
 	{
 		if(hce_gunDropped) return;             // once: a gun arm shot off already dropped it (a revived Flood form too)
 		hce_gunDropped = true;
+		if(!HCE_WEAPON_PICKUPS) return;
 		CVar cv = CVar.FindCVar("hce_dropweapons");
 		if(cv && !cv.GetBool()) return;
 		Name dw = HCE_PresetDrop(hce_dropWeapon);             // a gun the HDE preset leaves out: an allowed one of its tier
@@ -8592,6 +8616,7 @@ class HaloDoom_EnemyBase : Actor abstract
 	// (the first of four directions with 32+ units of clearance) so HDE's drop culling doesn't delete it.
 	void HCE_Toss(class<Actor> c, bool always = false)
 	{
+		if(!HCE_WEAPON_PICKUPS) return;
 		// spawned at the feet. HDE's pickup system treats a weapon that appears within its radius (10) of a
 		// dying monster as an enemy drop and deletes half of them on its first tic; 'always' drops it just
 		// clear of the body (a short way out to one side, where there is room) so it is always kept
@@ -9084,6 +9109,10 @@ class HaloDoom_EnemyBase : Actor abstract
 	// resurrection countdown.
 	void HCE_CorpseTick()
 	{
+		// Repair spent forms in earlier saves without another death event.
+		// A live host, a feigning combat form or a reviving body is excluded.
+		if(health > 0 && bCORPSE && hce_detonated && hce_gibbed && !bSHOOTABLE && HCE_BurstsOnDeath())
+			health = 0;
 		if(!hce_corpseInit) HCE_SetUpCorpse();
 		if(hce_gibHideTics > 0 && --hce_gibHideTics == 0) { bInvisible = true; A_SetRenderStyle(0, STYLE_None); }
 		// a downed Sentinel blows apart as it hits the ground (or in the air, 2 s on); not while it derezzes
@@ -10176,8 +10205,16 @@ class HCE_NavGraph : Thinker
 		String cn = "HDEMP_BotNode";
 		class<Actor> nc = cn;
 		if(!nc) return;
-		let it = ThinkerIterator.Create(nc); Actor a;
+		// HDE Maps parks static waypoints just below the ticking range.
+		// Use the normal list for older packs and saved games.
+		let it = ThinkerIterator.Create(nc, Thinker.STAT_FIRST_THINKING - 1);
+		Actor a;
 		Array<Actor> found; while(a = Actor(it.Next())) found.Push(a);
+		if(!found.Size())
+		{
+			it = ThinkerIterator.Create(nc);
+			while(a = Actor(it.Next())) found.Push(a);
+		}
 		int n = found.Size(); if(n < 2) return;
 		for(int i = 0; i < n; i++) { nodes.Push(null); nx.Push(0); ny.Push(0); nz.Push(0); }
 		for(int i = 0; i < n; i++)
@@ -10217,6 +10254,7 @@ class HCE_NavGraph : Thinker
 		none = false;
 		if(developer) Console.Printf("Halo CE enemies: the map's waypoint graph, %d waypoints, %d links", n, loadFrom.Size());
 		loadFrom.Clear(); loadTo.Clear(); loadCost.Clear();
+		IndexWaypoints();
 	}
 
 	vector3 Pos(int i) { return (nx[i], ny[i], nz[i]); }
@@ -10233,16 +10271,80 @@ class HCE_NavGraph : Thinker
 	}
 
 	// the waypoint nearest p (within 160 up or down); with 'seer', only one it can see, and within 1200
+	// Visibility searches have a hard 1200-unit radius. Keep the surrounding
+	// nine cells in node order, including ties. Distant goals can still use
+	// the full scan. This data is derived from the immutable navigation graph.
+	const CELL_WIDTH = 1200;
+	transient Array<int> cellStart, cellNode;
+	transient Vector2 cellOrigin;
+	transient int columns, rows;
+	transient bool indexed;
+	void IndexWaypoints()
+	{
+		indexed = true;
+		cellStart.Clear(); cellNode.Clear();
+		if(nodes.Size() < 256) return;
+		Vector2 lo = (nx[0], ny[0]), hi = lo;
+		for(int i = 1; i < nodes.Size(); i++)
+		{
+			lo.x = min(lo.x, nx[i]); lo.y = min(lo.y, ny[i]);
+			hi.x = max(hi.x, nx[i]); hi.y = max(hi.y, ny[i]);
+		}
+		cellOrigin = (floor(lo.x) - CELL_WIDTH, floor(lo.y) - CELL_WIDTH);
+		columns = int((hi.x - cellOrigin.x) / CELL_WIDTH) + 2;
+		rows = int((hi.y - cellOrigin.y) / CELL_WIDTH) + 2;
+		if(columns <= 0 || rows <= 0 || columns > 8192 / rows) return;
+		int size = rows * columns;
+		Array<int> cursor;
+		cellStart.Resize(size + 1); cursor.Resize(size);
+		for(int pass = 0; pass < 2; pass++)
+		{
+			for(int i = 0; i < nodes.Size(); i++)
+			{
+				int c = Cell((nx[i], ny[i]));
+				for(int y = -1; y <= 1; y++)
+				for(int x = -1; x <= 1; x++)
+				{
+					int k = c + y * columns + x;
+					if(pass) { cellNode[cursor[k]] = i; cursor[k]++; }
+					else cellStart[k+1]++;
+				}
+			}
+			if(!pass)
+			{
+				for(int k = 0; k < size; k++) { cursor[k] = cellStart[k]; cellStart[k+1] += cellStart[k]; }
+				cellNode.Resize(cellStart[size]);
+			}
+		}
+	}
+	int Cell(Vector2 p)
+	{
+		p -= cellOrigin;
+		if(p.x < 0 || p.y < 0 || p.x >= columns * CELL_WIDTH || p.y >= rows * CELL_WIDTH) return -1;
+		return int(p.y / CELL_WIDTH) * columns + int(p.x / CELL_WIDTH);
+	}
+
 	int Nearest(vector3 p, Actor seer)
 	{
 		int best = -1; double bd = 1e18;
 		Array<int> ci; Array<double> cd;
-		for(int i = 0; i < nodes.Size(); i++)
+		if(!indexed) IndexWaypoints(); // first query after restoring a save
+		int cell = cellStart.Size() ? Cell(p.xy) : -1;
+		for(int pass = 0; pass < 2; pass++)
 		{
-			double dz = abs(nz[i] - p.z); if(dz > 160) continue;
-			double d = (nx[i] - p.x) * (nx[i] - p.x) + (ny[i] - p.y) * (ny[i] - p.y) + dz * dz * 4;
-			if(!seer) { if(d < bd) { bd = d; best = i; } continue; }
-			if(d < 1200 * 1200) { ci.Push(i); cd.Push(d); }
+			int first = cell < 0 ? 0 : cellStart[cell];
+			int last = cell < 0 ? nodes.Size() : cellStart[cell+1];
+			for(int j = first; j < last; j++)
+			{
+				int i = cell < 0 ? j : cellNode[j];
+				double dz = abs(nz[i] - p.z); if(dz > 160) continue;
+				double dx = nx[i] - p.x, dy = ny[i] - p.y;
+				double d = dx * dx + dy * dy + dz * dz * 4;
+				if(!seer) { if(d < bd) { bd = d; best = i; } continue; }
+				if(d < CELL_WIDTH * CELL_WIDTH) { ci.Push(i); cd.Push(d); }
+			}
+			if(seer || cell < 0 || bd < CELL_WIDTH * CELL_WIDTH) break;
+			cell = -1; bd = 1e18; best = -1;
 		}
 		if(!seer) return best;
 		// seen: the nearest few it can see (checked nearest first, at most 12 sight checks)
@@ -10279,48 +10381,58 @@ class HCE_NavGraph : Thinker
 	{
 		int n = nodes.Size(), base = nextOf.Size();
 		goals.Push(goal);
-		Array<double> dist; Array<bool> done;
-		for(int i = 0; i < n; i++) { nextOf.Push(-1); dist.Push(1e18); done.Push(false); }
+		Array<double> dist;
+		for(int i = 0; i < n; i++) { nextOf.Push(-1); dist.Push(1e18); }
 		dist[goal] = 0; nextOf[base + goal] = goal;
 		// a binary heap of (distance, node), stale entries skipped
 		hk.Clear(); hv.Clear(); Push(0, goal);
 		while(hk.Size())
 		{
 			double ud = hk[0]; int u = hv[0]; Pop();
-			if(done[u]) continue;
-			done[u] = true;
-			for(int k = rStart[u]; k < rStart[u] + rCount[u]; k++)
+			// Only strict improvements enter the heap.
+			if(ud > dist[u]) continue;
+			int end = rStart[u] + rCount[u];
+			for(int k = rStart[u]; k < end; k++)
 			{
-				int v = rAdj[k]; double nd = ud + rCost[k];
-				if(blkU.Size() && Blocked(v, u)) continue;           // (v leads to u: a link the walkers can't take)
-				if(nd < dist[v]) { dist[v] = nd; nextOf[base + v] = u; Push(nd, v); }
+				int v = rAdj[k];
+				if(dist[v] <= ud) continue; // all link costs are positive
+				double nd = ud + rCost[k];
+				if(nd >= dist[v] || (blkU.Size() && Blocked(v, u))) continue;
+				dist[v] = nd; nextOf[base + v] = u; Push(nd, v);
 			}
 		}
 	}
-	Array<double> hk; Array<int> hv;
+	// Move parents or children into the empty slot. Strict comparisons
+	// preserve node order on ties, including when siblings cost the same.
+	transient Array<double> hk;
+	transient Array<int> hv;
 	void Push(double k, int v)
 	{
+		int i = hk.Size();
 		hk.Push(k); hv.Push(v);
-		int i = hk.Size() - 1;
 		while(i > 0)
 		{
-			int p = (i - 1) / 2; if(hk[p] <= hk[i]) break;
-			double tk = hk[p]; hk[p] = hk[i]; hk[i] = tk; int tv = hv[p]; hv[p] = hv[i]; hv[i] = tv; i = p;
+			int parent = (i - 1) / 2;
+			if(hk[parent] <= k) break;
+			hk[i] = hk[parent]; hv[i] = hv[parent]; i = parent;
 		}
+		hk[i] = k; hv[i] = v;
 	}
 	void Pop()
 	{
-		int last = hk.Size() - 1;
-		hk[0] = hk[last]; hv[0] = hv[last]; hk.Pop(); hv.Pop();
-		int n = hk.Size(), i = 0;
-		while(true)
+		int n = hk.Size() - 1;
+		double k = hk[n]; int v = hv[n];
+		hk.Pop(); hv.Pop();
+		if(!n) return;
+		int i = 0;
+		while(i * 2 + 1 < n)
 		{
-			int l = i * 2 + 1, r = l + 1, m = i;
-			if(l < n && hk[l] < hk[m]) m = l;
-			if(r < n && hk[r] < hk[m]) m = r;
-			if(m == i) break;
-			double tk = hk[m]; hk[m] = hk[i]; hk[i] = tk; int tv = hv[m]; hv[m] = hv[i]; hv[i] = tv; i = m;
+			int child = i * 2 + 1;
+			if(child + 1 < n && hk[child+1] < hk[child]) child++;
+			if(hk[child] >= k) break;
+			hk[i] = hk[child]; hv[i] = hv[child]; i = child;
 		}
+		hk[i] = k; hv[i] = v;
 	}
 }
 
@@ -10457,8 +10569,10 @@ class HCE_DropTimer : Actor
 	override void Tick()
 	{
 		if(isFrozen()) return;
-		// (its first tics: the drop replaced by HDE's pickup, adopted where it lies)
-		if((!item || item.bDestroyed) && GetAge() < 8)
+		// Only HDE replaces new drops with its pickup proxy. Standalone
+		// must never adopt a neighbouring pickup from a different mod.
+		bool follow = HaloDoom_EnemyBase.HCE_WEAPON_PICKUPS && GetAge() < 8;
+		if(follow && (!item || item.bDestroyed))
 		{
 			let bi = BlockThingsIterator.Create(self, 64);
 			while(bi.Next())
@@ -10470,7 +10584,8 @@ class HCE_DropTimer : Actor
 		}
 		let inv = Inventory(item);
 		if(!item || item.bDestroyed || (inv && inv.Owner)) { Destroy(); return; }
-		SetOrigin(item.pos, false);
+		// After the swap window the timer only needs the item reference.
+		if(follow) SetOrigin(item.pos, false);
 		if(--left <= 0) { item.Destroy(); Destroy(); return; }
 		if(left < 3 * TICRATE) item.bInvisible = (left / 4) & 1;
 	}

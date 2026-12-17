@@ -25,7 +25,7 @@
 
 	// The once-a-second gift: for every ally within 420 units in sight, gives a 40-point shield (x HCE_ShieldScale) to
 	// one that has none or tops an existing one up by 20% of its max, to 1.5x max; remembers each in hce_buffed with
-	// the time, and keeps the nearest in hce_buffNear. Then releases allies dead or unseen for over 4 s.
+	// the time, and keeps a nearby ally in hce_buffNear. Then releases allies dead or unseen for over 4 s.
 	// To change the reach, edit the two 420s; the cap, the 1.5s.
 	void HCE_EngPulse()
 	{
@@ -38,7 +38,9 @@
 			if(!HCE_EngAlly(e)) continue;
 			double d = Distance3D(e);
 			if(d > 420 || !CheckSight(e, SF_IGNOREVISIBILITY)) continue;
-			if(d < best) { best = d; hce_buffNear = e; }
+			// Prefer a nearby wounded ally for the drift anchor. The pulse still reaches everyone in range.
+			double score = d + 100*clamp(e.health/double(max(1,e.SpawnHealth())),0.,1.);
+			if(score < best) { best = score; hce_buffNear = e; }
 			int k = hce_buffed.Find(e);
 			bool given = false;
 			let sh = ShieldProcessor(e.FindInventory("ShieldProcessor", true));
@@ -127,7 +129,12 @@
 			hce_driftSpeed = random(0, 3) == 0 ? 0 : frandom(0.8, 1.8);   // sometimes it just hangs there
 		}
 		if(hce_driftSpeed <= 0) return;
-		if(!HCE_Move(hce_driftAngle, hce_driftSpeed)) { hce_driftNext = 0; return; }   // bumped into something: new heading
+		if(!HCE_Move(hce_driftAngle, hce_driftSpeed))
+		{
+			hce_driftAngle += HCE_Clearance(hce_driftAngle+90,128) >= HCE_Clearance(hce_driftAngle-90,128) ? 90 : -90;
+			hce_driftNext=level.maptime+18;
+			return;
+		}
 		A_SetAngle(angle + clamp(DeltaAngle(angle, hce_driftAngle), -2, 2), SPF_INTERPOLATE);
 	}
 
